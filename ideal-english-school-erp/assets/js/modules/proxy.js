@@ -559,9 +559,9 @@ function submitProxyClassForm(forcedMode) {
     notes: notesVal,
     status: initialStatus,
     submittedBy: actorLabel,
-    submittedAt: new Date().toLocaleString("en-IN"),
+    submittedAt: typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN"),
     decidedBy: initialStatus === "Approved" ? actorLabel : "",
-    decidedAt: initialStatus === "Approved" ? new Date().toLocaleString("en-IN") : ""
+    decidedAt: initialStatus === "Approved" ? (typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN")) : ""
   };
 
   S.proxies.unshift(entry);
@@ -600,7 +600,7 @@ function decideProxyRequest(proxyId, decision, rerenderCallback) {
 
   entry.status = decision === "Approved" ? "Approved" : "Rejected";
   entry.decidedBy = approverLabel;
-  entry.decidedAt = new Date().toLocaleString("en-IN");
+  entry.decidedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN");
 
   saveState({ immediate: true });
   if (typeof pushStateToServerNow === "function") {
@@ -643,7 +643,7 @@ function approveAllPendingProxies() {
   pending.forEach(entry => {
     entry.status = "Approved";
     entry.decidedBy = approverLabel;
-    entry.decidedAt = new Date().toLocaleString("en-IN");
+    entry.decidedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN");
   });
 
   saveState({ immediate: true });

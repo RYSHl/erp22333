@@ -154,10 +154,13 @@ function generateSeedDatabase() {
   ];
 
   // Audit Logs
+  const stampFn = typeof iesFormatSchoolDateTime === "function"
+    ? iesFormatSchoolDateTime
+    : () => new Date().toLocaleString("en-IN");
   const log = [
-    { t: "Academic Session 2026-27 initialized", d: new Date().toLocaleString("en-IN"), r: "Admin" },
-    { t: "Fee payment Rs. 450 collected for PRERONA PAUL (#1001)", d: new Date().toLocaleString("en-IN"), r: "Accounts" },
-    { t: "Marks evaluated for Class 1 (Evaluation IV)", d: new Date().toLocaleString("en-IN"), r: "Teacher" }
+    { t: "Academic Session 2026-27 initialized", d: stampFn(), r: "Admin" },
+    { t: "Fee payment Rs. 450 collected for PRERONA PAUL (#1001)", d: stampFn(), r: "Accounts" },
+    { t: "Marks evaluated for Class 1 (Evaluation IV)", d: stampFn(), r: "Teacher" }
   ];
 
   return {
@@ -176,6 +179,7 @@ function generateSeedDatabase() {
     tt: tt,
     iep: iep,
     proxies: [],
+    calendarEvents: typeof getDefaultAcademicCalendarEvents === "function" ? getDefaultAcademicCalendarEvents() : [],
     pr: {},
     docRegister: {
       counters: { MS: 0, CC: 0, BC: 0, TC: 0 },
@@ -187,6 +191,9 @@ function generateSeedDatabase() {
       loc: SCHOOL_LOC,
       addr: SCHOOL_FULL_ADDR,
       session: AY,
+      timezone: (typeof window !== "undefined" && typeof iesIsValidTimeZone === "function" && iesIsValidTimeZone(window.IES_SERVER_TIMEZONE))
+        ? window.IES_SERVER_TIMEZONE
+        : "Asia/Kolkata",
       max: 50,
       pass: 17,
       pf: true,
@@ -236,9 +243,96 @@ let activeTtSec = "A";
 let activeHwClass = "1";
 let activeTeacherId = 2; // Default faculty: Ritu Das
 
+function getDefaultAcademicCalendarEvents() {
+  const startYr = typeof getAcademicSessionStartYear === "function" ? getAcademicSessionStartYear() : 2026;
+  const endYr = startYr + 1;
+  return [
+    { id: "cal_sess_start", date: `${startYr}-04-01`, title: `Academic Session ${startYr}-${String(endYr % 100).padStart(2, "0")} Begins`, category: "Academic", desc: "Opening assembly and distribution of class timetables" },
+    { id: "cal_e1_unit", date: `${startYr}-06-15`, title: "1st Unit Test (Evaluation I)", category: "Exam", desc: "First formative evaluation cycle for Nursery to Class X" },
+    { id: "cal_ind_day", date: `${startYr}-08-15`, title: "Independence Day Celebration", category: "Holiday", desc: "National Flag hoisting at 8:00 AM followed by cultural program" },
+    { id: "cal_half_yearly", date: `${startYr}-09-14`, title: "Half-Yearly Examinations (Evaluation II)", category: "Exam", desc: "Mid-session written & oral assessments across all subjects" },
+    { id: "cal_gandhi", date: `${startYr}-10-02`, title: "Gandhi Jayanti (School Holiday)", category: "Holiday", desc: "National Holiday — Classes suspended" },
+    { id: "cal_childrens_day", date: `${startYr}-11-14`, title: "Children's Day & Cultural Meet", category: "Event", desc: "Inter-house sports and cultural exhibitions on school grounds" },
+    { id: "cal_e3_unit", date: `${startYr}-12-10`, title: "2nd Unit Test (Evaluation III)", category: "Exam", desc: "Comprehensive assessment across English, Math, Bengali/Hindi, EVS" },
+    { id: "cal_winter_break", date: `${startYr}-12-25`, title: "Christmas / Winter Holiday", category: "Holiday", desc: "Gazetted school holiday" },
+    { id: "cal_rep_day", date: `${endYr}-01-26`, title: "Republic Day & Prize Distribution", category: "Holiday", desc: "Morning parade, flag hoisting & merit awards" },
+    { id: "cal_annual_ex", date: `${endYr}-02-22`, title: "Annual Examination (Evaluation IV)", category: "Exam", desc: "Final promotion examination for Academic Session" },
+    { id: "cal_res_decl", date: `${endYr}-03-15`, title: "Annual Result Declaration & Progress Reports", category: "Academic", desc: "Official issuance of signed marksheets & Annual Promotion" }
+  ];
+}
+
+function iesGetLinkedCalendarEvents(opts = {}) {
+  const events = [];
+  const calList = (typeof S !== "undefined" && S && Array.isArray(S.calendarEvents))
+    ? S.calendarEvents
+    : getDefaultAcademicCalendarEvents();
+  calList.forEach(ev => {
+    if (ev && /^\d{4}-\d{2}-\d{2}$/.test(String(ev.date || ""))) {
+      events.push({
+        id: String(ev.id || ("cal_" + ev.date)),
+        date: String(ev.date),
+        title: String(ev.title || "School Event"),
+        category: String(ev.category || "Event"),
+        desc: String(ev.desc || ""),
+        source: "calendar"
+      });
+    }
+  });
+
+  // Include Notice Board circulars dated in YYYY-MM-DD so Notices & Calendar stay linked
+  if (typeof S !== "undefined" && S && Array.isArray(S.not)) {
+    S.not.forEach((n, idx) => {
+      const d = String(n && n.d || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const lower = String(n.t || "").toLowerCase();
+      let category = "Notice";
+      if (lower.includes("holiday") || lower.includes("closed") || lower.includes("vacation")) category = "Holiday";
+      else if (lower.includes("exam") || lower.includes("test") || lower.includes("evaluation")) category = "Exam";
+      else if (lower.includes("ptm") || lower.includes("meeting")) category = "Event";
+      events.push({
+        id: `not_${n.id || idx}`,
+        date: d,
+        title: String(n.t || "Notice"),
+        category,
+        desc: String(n.b || ""),
+        source: "notice"
+      });
+    });
+  }
+
+  // Optionally include monthly fee 10th due dates for the academic session
+  if (opts && opts.includeFeeDues && typeof getAcademicSessionMonths === "function") {
+    const { finePerMonth, dueDay } = typeof getLateFineConfig === "function"
+      ? getLateFineConfig()
+      : { finePerMonth: 20, dueDay: 10 };
+    getAcademicSessionMonths().forEach(m => {
+      events.push({
+        id: `feedue_${m.ym}`,
+        date: m.dueCutoffDate,
+        title: `${m.short} Tuition Due Cutoff`,
+        category: "Fee Due",
+        desc: `Last date (${dueDay}th) before Rs. ${finePerMonth}/mo late fine applies`,
+        source: "fees"
+      });
+    });
+  }
+
+  return events.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function ensureAcademicState() {
   if (!S) return;
   S.cfg = S.cfg || {};
+  if (typeof iesIsValidTimeZone === "function") {
+    if (!iesIsValidTimeZone(S.cfg.timezone)) {
+      S.cfg.timezone = iesIsValidTimeZone(window.IES_SERVER_TIMEZONE) ? window.IES_SERVER_TIMEZONE : "Asia/Kolkata";
+    }
+  } else if (!S.cfg.timezone) {
+    S.cfg.timezone = "Asia/Kolkata";
+  }
+  if (!Array.isArray(S.calendarEvents) || S.calendarEvents.length === 0) {
+    S.calendarEvents = getDefaultAcademicCalendarEvents();
+  }
   if (!/^\d{2}:\d{2}$/.test(String(S.cfg.attCutoffTime || ""))) {
     S.cfg.attCutoffTime = "13:00";
   }
@@ -755,7 +849,7 @@ function iesAmountToIndianWords(amount) {
 
 function getBankAnnexureMonthLabel(monthStr) {
   const parts = String(monthStr || today().slice(0, 7)).split("-");
-  const yr = parts[0] || String(new Date().getFullYear());
+  const yr = parts[0] || today().slice(0, 4);
   const moIdx = parseInt(parts[1], 10) - 1;
   const moName = IES_BANK_ANNEXURE_MONTH_NAMES[moIdx] || "NOVEMBER";
   return `${moName}/${yr}`;

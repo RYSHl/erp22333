@@ -86,10 +86,10 @@ const ROLE_PERMISSIONS = {
   Accounts: {
     name: "Accounts Staff (Cashier)",
     user: "Sunita Devi (Fee Clerk)",
-    title: "Fee Counter & Daily Accounts",
+    title: "Fee Counter, Admissions & Daily Accounts",
     badge: "Accounts Cashier",
     badgeClass: "badge-success",
-    allowedViews: ["fee", "dash", "stu", "exp", "prc", "not", "rep"],
+    allowedViews: ["fee", "adm", "stu", "dash", "exp", "prc", "not", "rep"],
     defaultView: "fee",
     canDeleteStudent: false,
     canCollectFee: true,
@@ -99,7 +99,7 @@ const ROLE_PERMISSIONS = {
     canManageSettings: false,
     canIssueTC: false,
     canExportReports: true,
-    desc: "Fee collection counter: records cash / UPI payments, generates official vouchers, tracks dues, and records school expenses."
+    desc: "Fee collection counter & student intake: admits new students, manages student fee dues, records cash / UPI payments, generates official vouchers, and records school expenses."
   },
   Teacher: {
     name: "Class Teacher (Faculty)",

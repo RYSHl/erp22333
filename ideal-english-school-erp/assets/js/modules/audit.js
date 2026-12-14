@@ -108,10 +108,29 @@ function renderSettings() {
               </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Class Teacher Attendance Edit Cutoff (Half-Day Lock Time)</label>
-              <input type="time" class="form-control" id="cfgAttCutoffTime" value="${esc((S.cfg && S.cfg.attCutoffTime) || '13:00')}">
-              <small style="color: var(--text-muted); font-size: 0.74rem;">Class Teachers can edit today's attendance only until this time (${esc(typeof iesFormatCutoffTime12h === "function" ? iesFormatCutoffTime12h((S.cfg && S.cfg.attCutoffTime) || '13:00') : '1:00 PM')}); Admin &amp; Principal can adjust any date anytime.</small>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label">School Time Zone (Calendar &amp; Clock Sync)</label>
+                <select class="form-select" id="cfgTimezone">
+                  ${(() => {
+                    const curTz = typeof iesGetSchoolTimeZone === "function" ? iesGetSchoolTimeZone() : ((S.cfg && S.cfg.timezone) || "Asia/Kolkata");
+                    const tzList = typeof IES_TIMEZONES !== "undefined" && Array.isArray(IES_TIMEZONES) ? [...IES_TIMEZONES] : [{ id: "Asia/Kolkata", label: "India Standard Time (IST, UTC+05:30)" }];
+                    if (curTz && !tzList.some(z => z.id === curTz)) {
+                      tzList.unshift({ id: curTz, label: curTz });
+                    }
+                    return tzList.map(z => `<option value="${esc(z.id)}" ${z.id === curTz ? "selected" : ""}>${esc(z.label)}</option>`).join("");
+                  })()}
+                </select>
+                <small style="color: var(--text-muted); font-size: 0.74rem; display: block; margin-top: 4px;">
+                  Live School Time: <b data-ies-live-clock></b>
+                  ${typeof openSchoolCalendarModal === "function" ? ` &middot; <a href="#" onclick="openSchoolCalendarModal(); return false;" style="color: var(--primary); font-weight: 600;">Open Calendar &amp; Sync</a>` : ""}
+                </small>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Class Teacher Attendance Edit Cutoff (Half-Day Lock Time)</label>
+                <input type="time" class="form-control" id="cfgAttCutoffTime" value="${esc((S.cfg && S.cfg.attCutoffTime) || '13:00')}">
+                <small style="color: var(--text-muted); font-size: 0.74rem;">Class Teachers can edit today's attendance only until this time (${esc(typeof iesFormatCutoffTime12h === "function" ? iesFormatCutoffTime12h((S.cfg && S.cfg.attCutoffTime) || '13:00') : '1:00 PM')}); Admin &amp; Principal can adjust any date anytime.</small>
+              </div>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin: 14px 0 10px;">
@@ -186,6 +205,9 @@ function renderSettings() {
     S.cfg.pass = parseInt($("#cfgPass").value, 10) || 17;
     const rawCutoff = ($("#cfgAttCutoffTime") && $("#cfgAttCutoffTime").value || "13:00").trim();
     S.cfg.attCutoffTime = /^\d{2}:\d{2}$/.test(rawCutoff) ? rawCutoff : "13:00";
+    const rawTz = ($("#cfgTimezone") && $("#cfgTimezone").value || "Asia/Kolkata").trim();
+    S.cfg.timezone = (typeof iesIsValidTimeZone === "function" && iesIsValidTimeZone(rawTz)) ? rawTz : "Asia/Kolkata";
+    if (typeof window !== "undefined") window.IES_SERVER_TIMEZONE = S.cfg.timezone;
     S.cfg.fee.e = parseInt($("#feeE").value, 10) || 350;
     S.cfg.fee.p = parseInt($("#feeP").value, 10) || 450;
     S.cfg.fee.m = parseInt($("#feeM").value, 10) || 550;
@@ -202,9 +224,18 @@ function renderSettings() {
       }
     }
 
-    saveState();
-    logAction("Saved updated school parameters and fee tiers");
-    showToast("School settings successfully updated!", "success");
+    saveState({ immediate: true });
+    if (typeof pushStateToServerNow === "function") {
+      pushStateToServerNow().catch(() => {});
+    }
+    if (typeof iesSyncServerTime === "function") {
+      iesSyncServerTime(S.cfg.timezone).catch(() => {});
+    }
+    if (typeof iesRefreshLiveClockDom === "function") {
+      iesRefreshLiveClockDom();
+    }
+    logAction(`Saved updated school parameters (Time Zone: ${S.cfg.timezone})`);
+    showToast("School settings and time zone updated!", "success");
     renderSettings();
   });
 }

@@ -192,17 +192,15 @@ const _iesFeeUi = {
   searchQuery: "",
   checkedKeys: {},
   payNowMap: {},
-  cash: 0,
-  card: 0,
-  cheque: 0,
-  online: 0,
+  paymentMode: "Cash",
+  paidAmount: 0,
   discount: 0,
   remarks: "",
-  manualSplit: false
+  manualPaid: false
 };
 
 function _iesGetFeeAsOfDate() {
-  const fallback = typeof today === "function" ? today() : new Date().toISOString().slice(0, 10);
+  const fallback = typeof today === "function" ? today() : iesGetSchoolIsoDate();
   if (_iesFeeUi.asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(_iesFeeUi.asOfDate)) {
     return _iesFeeUi.asOfDate;
   }
@@ -211,20 +209,10 @@ function _iesGetFeeAsOfDate() {
 }
 
 function _iesGetCurrentTime12hIST() {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true
-    }).formatToParts(new Date());
-    const h = (parts.find(p => p.type === "hour") || {}).value || "12";
-    const m = (parts.find(p => p.type === "minute") || {}).value || "00";
-    const dp = ((parts.find(p => p.type === "dayPeriod") || {}).value || "AM").toUpperCase();
-    return `${h}:${m}${dp}`;
-  } catch (e) {
-    return "10:00AM";
+  if (typeof iesGetSchoolNow === "function") {
+    return iesGetSchoolNow().time12.replace(/\s+/g, "");
   }
+  return "10:00AM";
 }
 
 function _iesFormatDisplayDateTime(isoDate) {
@@ -260,13 +248,11 @@ function _iesPopulateHeadwiseStudentSelect(selectEl, classVal, preferredId) {
 function _iesResetHeadwiseSelectionsForStudent(s, asOfDate) {
   _iesFeeUi.checkedKeys = {};
   _iesFeeUi.payNowMap = {};
-  _iesFeeUi.cash = 0;
-  _iesFeeUi.card = 0;
-  _iesFeeUi.cheque = 0;
-  _iesFeeUi.online = 0;
+  _iesFeeUi.paymentMode = "Cash";
+  _iesFeeUi.paidAmount = 0;
   _iesFeeUi.discount = 0;
   _iesFeeUi.remarks = "";
-  _iesFeeUi.manualSplit = false;
+  _iesFeeUi.manualPaid = false;
 
   if (!s) return;
   const stmt = typeof buildStudentFeeYearStatement === "function"
@@ -306,7 +292,7 @@ function _iesRecalcHeadwisePaymentBar() {
 
   const canEditDiscount = typeof canCurrentUserEditFeeDiscount === "function"
     ? canCurrentUserEditFeeDiscount()
-    : ["SuperAdmin", "Admin"].includes(currentRole);
+    : ["SuperAdmin", "Admin", "Accounts"].includes(currentRole);
 
   if (!canEditDiscount) {
     _iesFeeUi.discount = 0;
@@ -314,20 +300,13 @@ function _iesRecalcHeadwisePaymentBar() {
     _iesFeeUi.discount = Math.min(selectedTotal, Math.max(0, Math.round(Number(_iesFeeUi.discount) || 0)));
   }
 
-  if (!_iesFeeUi.manualSplit) {
-    _iesFeeUi.cash = Math.max(0, selectedTotal - _iesFeeUi.discount);
-    _iesFeeUi.card = 0;
-    _iesFeeUi.cheque = 0;
-    _iesFeeUi.online = 0;
+  if (!_iesFeeUi.manualPaid) {
+    _iesFeeUi.paidAmount = Math.max(0, selectedTotal - _iesFeeUi.discount);
   }
 
-  const totalTendered = (Number(_iesFeeUi.cash) || 0)
-    + (Number(_iesFeeUi.card) || 0)
-    + (Number(_iesFeeUi.cheque) || 0)
-    + (Number(_iesFeeUi.online) || 0);
-  const settledNow = Math.min(selectedTotal, totalTendered + _iesFeeUi.discount);
+  const totalTendered = Math.max(0, Math.round(Number(_iesFeeUi.paidAmount) || 0));
   const dueRemainder = Math.max(0, selectedTotal - (totalTendered + _iesFeeUi.discount));
-  const balanceAfter = Math.max(0, Math.round(stmt.totalPayable || 0) - settledNow);
+  const netCollectionTotal = Math.max(0, selectedTotal - _iesFeeUi.discount);
 
   const setVal = (id, v) => {
     const el = document.getElementById(id);
@@ -339,13 +318,14 @@ function _iesRecalcHeadwisePaymentBar() {
   };
 
   setAlways("hwAmountInput", selectedTotal);
-  setVal("hwCashInput", _iesFeeUi.cash);
-  setVal("hwCardInput", _iesFeeUi.card);
-  setVal("hwChequeInput", _iesFeeUi.cheque);
-  setVal("hwOnlineInput", _iesFeeUi.online);
+  const modeEl = document.getElementById("hwPaymentModeSelect");
+  if (modeEl && document.activeElement !== modeEl) {
+    modeEl.value = _iesFeeUi.paymentMode || "Cash";
+  }
+  setVal("hwPaidInput", totalTendered);
   setVal("hwDiscountInput", _iesFeeUi.discount);
   setAlways("hwDueInput", dueRemainder);
-  setAlways("hwBalanceInput", balanceAfter);
+  setAlways("hwBalanceInput", netCollectionTotal);
 
   const selCountEl = document.getElementById("hwSelectedCountInfo");
   if (selCountEl) {
@@ -368,8 +348,8 @@ function _iesRecalcHeadwisePaymentBar() {
 function renderHeadwiseStudentSection() {
   const s = (S.stu || []).find(x => Number(x.id) === Number(_iesFeeUi.selectedStudentId));
   const asOfDate = _iesGetFeeAsOfDate();
-  const canEditDiscount = typeof canCurrentUserEditFeeDiscount === "function"
-    ? canCurrentUserEditFeeDiscount()
+  const canDeleteReceipt = typeof canCurrentUserDeleteFeeReceipt === "function"
+    ? canCurrentUserDeleteFeeReceipt()
     : ["SuperAdmin", "Admin"].includes(currentRole);
 
   const headerEl = document.getElementById("hwStudentHeader");
@@ -512,7 +492,7 @@ function renderHeadwiseStudentSection() {
         (p.fineAmt || 0) > 0 ? `Fine: ${rs(p.fineAmt)}` : "",
         (p.discountAmt || 0) > 0 ? `Disc: ${rs(p.discountAmt)}` : ""
       ].filter(Boolean).join(" · ");
-      const deleteCtrl = canEditDiscount
+      const deleteCtrl = canDeleteReceipt
         ? `<div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
              <input type="text" class="form-control" id="hwDelReason_${p.no}" placeholder="Reason for deletion" style="min-width:155px; max-width:210px; padding:4px 8px; font-size:0.78rem;">
              <button type="button" class="btn btn-danger btn-sm" onclick="_iesDeleteStudentReceipt(${p.no})" style="white-space:nowrap;">Delete</button>
@@ -548,7 +528,7 @@ function _iesToggleLedgerRowCheck(rowKey, isChecked) {
   } else {
     delete _iesFeeUi.checkedKeys[rowKey];
   }
-  _iesFeeUi.manualSplit = false;
+  _iesFeeUi.manualPaid = false;
   _iesRecalcHeadwisePaymentBar();
 }
 
@@ -563,7 +543,7 @@ function _iesOnPayNowInput(rowKey, rawVal, maxRemaining) {
     const cb = tr ? tr.querySelector('input[type="checkbox"]') : null;
     if (cb) cb.checked = true;
   }
-  _iesFeeUi.manualSplit = false;
+  _iesFeeUi.manualPaid = false;
   _iesRecalcHeadwisePaymentBar();
 }
 
@@ -582,15 +562,15 @@ function _iesSelectAllUnpaidRows(selectAll) {
       }
     });
   }
-  _iesFeeUi.manualSplit = false;
+  _iesFeeUi.manualPaid = false;
   renderHeadwiseStudentSection();
 }
 
 function _iesDeleteStudentReceipt(receiptNo) {
-  const canEditDiscount = typeof canCurrentUserEditFeeDiscount === "function"
-    ? canCurrentUserEditFeeDiscount()
+  const canDeleteReceipt = typeof canCurrentUserDeleteFeeReceipt === "function"
+    ? canCurrentUserDeleteFeeReceipt()
     : ["SuperAdmin", "Admin"].includes(currentRole);
-  if (!canEditDiscount) {
+  if (!canDeleteReceipt) {
     showToast("Only Admin / SuperAdmin can delete receipts.", "danger");
     return;
   }
@@ -861,6 +841,9 @@ function renderFeeCounter() {
 
   const canEditDiscount = typeof canCurrentUserEditFeeDiscount === "function"
     ? canCurrentUserEditFeeDiscount()
+    : ["SuperAdmin", "Admin", "Accounts"].includes(currentRole);
+  const canChangeCalcDate = typeof canCurrentUserDeleteFeeReceipt === "function"
+    ? canCurrentUserDeleteFeeReceipt()
     : ["SuperAdmin", "Admin"].includes(currentRole);
 
   $("#headerBanner").innerHTML = `
@@ -870,6 +853,12 @@ function renderFeeCounter() {
         <p class="banner-sub">Manage Your Students Fee Efficiently &middot; Full-Year Apr&ndash;Mar Ledger, Auto Rs. 20/mo Late Fine after 10th &amp; Headwise Collection</p>
       </div>
       <div class="banner-actions">
+        ${(typeof sa_hasPermission !== "function" || sa_hasPermission("adm", "create")) ? `
+          <button class="btn btn-success btn-sm" onclick="openAddStudentModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Admit New Student
+          </button>
+        ` : ""}
         <button class="btn btn-white btn-sm" onclick="openFeeStructureEditorModal({ type: 'admission', cls: '1' })">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
           Edit Fee Structure
@@ -928,7 +917,7 @@ function renderFeeCounter() {
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="hwAsOfDateInput" style="font-weight:700;">Date</label>
-            <input type="date" class="form-control" id="hwAsOfDateInput" value="${esc(asOfDate)}" ${canEditDiscount ? "" : "readonly title='Only Admin can change calculation date'"}>
+            <input type="date" class="form-control" id="hwAsOfDateInput" value="${esc(asOfDate)}" ${canChangeCalcDate ? "" : "readonly title='Only Admin can change calculation date'"}>
           </div>
         </div>
 
@@ -1003,7 +992,7 @@ function renderFeeCounter() {
         <form id="headwiseCollectForm" style="background:var(--bg-subtle-panel); border:1px solid var(--border-subtle); border-radius:10px; padding:16px 18px;">
           <div style="color: var(--success); font-weight: 700; font-size: 0.94rem; margin-bottom: 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <span>Collect Fee</span>
-            <small style="color:var(--text-muted); font-weight:500; font-size:0.76rem;">Check <b>[Pay]</b> on one or all months above, enter payment mode &amp; optional Admin discount</small>
+            <small style="color:var(--text-muted); font-weight:500; font-size:0.76rem;">Check <b>[Pay]</b> on one or all months above, choose payment mode &amp; optional discount</small>
           </div>
 
           <div class="hw-collect-amounts-grid">
@@ -1012,27 +1001,24 @@ function renderFeeCounter() {
               <input type="number" class="form-control" id="hwAmountInput" value="0" readonly style="font-weight:700; background:var(--bg-card-header); color:var(--text-main);">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="hwCashInput">Cash</label>
-              <input type="number" class="form-control" id="hwCashInput" min="0" value="0">
+              <label class="form-label" for="hwPaymentModeSelect">Payment Mode</label>
+              <select class="form-select" id="hwPaymentModeSelect">
+                <option value="Cash" ${_iesFeeUi.paymentMode === "Cash" ? "selected" : ""}>Cash</option>
+                <option value="Card" ${_iesFeeUi.paymentMode === "Card" ? "selected" : ""}>Card</option>
+                <option value="Cheque/DD" ${_iesFeeUi.paymentMode === "Cheque/DD" ? "selected" : ""}>Cheque / DD</option>
+                <option value="Online" ${_iesFeeUi.paymentMode === "Online" ? "selected" : ""}>UPI / Online</option>
+              </select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="hwCardInput">Card</label>
-              <input type="number" class="form-control" id="hwCardInput" min="0" value="0">
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="hwChequeInput">Cheque/DD</label>
-              <input type="number" class="form-control" id="hwChequeInput" min="0" value="0">
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="hwOnlineInput">Online</label>
-              <input type="number" class="form-control" id="hwOnlineInput" min="0" value="0">
+              <label class="form-label" for="hwPaidInput">Paid Amount</label>
+              <input type="number" class="form-control" id="hwPaidInput" min="0" value="0" style="font-weight:700;">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
                 <label class="form-label" for="hwDiscountInput">Discount</label>
-                <span class="badge ${canEditDiscount ? "badge-info" : "badge-secondary"}" style="font-size:9px; margin-bottom:4px;">${canEditDiscount ? "Admin" : "Locked"}</span>
+                <span class="badge ${canEditDiscount ? "badge-info" : "badge-secondary"}" style="font-size:9px; margin-bottom:4px;">${canEditDiscount ? (currentRole === "Accounts" ? "Accounts" : "Admin") : "Locked"}</span>
               </div>
-              <input type="number" class="form-control" id="hwDiscountInput" min="0" value="0" ${canEditDiscount ? "" : "disabled title='Only Admin / SuperAdmin can grant discounts'"}>
+              <input type="number" class="form-control" id="hwDiscountInput" min="0" value="0" ${canEditDiscount ? "" : "disabled title='Only Admin / SuperAdmin / Accounts can grant discounts'"}>
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label" for="hwDueInput">Due</label>
@@ -1042,8 +1028,8 @@ function renderFeeCounter() {
 
           <div class="hw-collect-meta-grid">
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="hwBalanceInput">Balance</label>
-              <input type="number" class="form-control" id="hwBalanceInput" value="0" readonly style="font-weight:700; background:var(--bg-card-header); color:var(--primary);">
+              <label class="form-label" for="hwBalanceInput">Total</label>
+              <input type="number" class="form-control" id="hwBalanceInput" value="0" readonly title="Total = Amount - Discount (Paid Amount + Due)" style="font-weight:700; background:var(--bg-card-header); color:var(--primary);">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label" for="hwTxnDateInput">Txn Date</label>
@@ -1143,7 +1129,7 @@ function renderFeeCounter() {
       <div class="card">
         <div class="card-header">
           <div class="card-title">Concessions &amp; Refund Adjustments</div>
-          <span class="badge badge-warning">Admin Authorized</span>
+          <span class="badge badge-warning">Admin / Accounts</span>
         </div>
         <div class="card-body">
           <p style="font-size: 0.8rem; color: #525f7f; margin-bottom: 14px;">
@@ -1283,24 +1269,28 @@ function renderFeeCounter() {
     });
   }
 
-  // Wire Collect Fee mode & discount inputs
-  [
-    ["#hwCashInput", "cash", true],
-    ["#hwCardInput", "card", true],
-    ["#hwChequeInput", "cheque", true],
-    ["#hwOnlineInput", "online", true],
-    ["#hwDiscountInput", "discount", false]
-  ].forEach(([sel, field, isSplitField]) => {
-    const el = $(sel);
-    if (!el) return;
-    el.addEventListener("input", () => {
-      _iesFeeUi[field] = Math.max(0, Math.round(Number(el.value) || 0));
-      if (isSplitField) {
-        _iesFeeUi.manualSplit = true;
-      }
+  // Wire Collect Fee mode, paid amount & discount inputs
+  const hwModeSelEl = $("#hwPaymentModeSelect");
+  if (hwModeSelEl) {
+    hwModeSelEl.addEventListener("change", () => {
+      _iesFeeUi.paymentMode = hwModeSelEl.value || "Cash";
+    });
+  }
+  const hwPaidEl = $("#hwPaidInput");
+  if (hwPaidEl) {
+    hwPaidEl.addEventListener("input", () => {
+      _iesFeeUi.paidAmount = Math.max(0, Math.round(Number(hwPaidEl.value) || 0));
+      _iesFeeUi.manualPaid = true;
       _iesRecalcHeadwisePaymentBar();
     });
-  });
+  }
+  const hwDiscEl = $("#hwDiscountInput");
+  if (hwDiscEl) {
+    hwDiscEl.addEventListener("input", () => {
+      _iesFeeUi.discount = Math.max(0, Math.round(Number(hwDiscEl.value) || 0));
+      _iesRecalcHeadwisePaymentBar();
+    });
+  }
 
   const hwRemarksEl = $("#hwRemarksInput");
   if (hwRemarksEl) {
@@ -1331,17 +1321,24 @@ function renderFeeCounter() {
       }
 
       const selectedTotal = selectedRows.reduce((sum, item) => sum + item.payNow, 0);
-      const cash = Math.max(0, Math.round(Number(_iesFeeUi.cash) || 0));
-      const card = Math.max(0, Math.round(Number(_iesFeeUi.card) || 0));
-      const cheque = Math.max(0, Math.round(Number(_iesFeeUi.cheque) || 0));
-      const online = Math.max(0, Math.round(Number(_iesFeeUi.online) || 0));
-      const totalTendered = cash + card + cheque + online;
-      const discountAmt = canEditDiscount
+      const modeSel = document.getElementById("hwPaymentModeSelect");
+      const selectedMode = (modeSel && modeSel.value) || _iesFeeUi.paymentMode || "Cash";
+      _iesFeeUi.paymentMode = selectedMode;
+      const paidAmt = Math.max(0, Math.round(Number(_iesFeeUi.paidAmount) || 0));
+      const cash = selectedMode === "Cash" ? paidAmt : 0;
+      const card = selectedMode === "Card" ? paidAmt : 0;
+      const cheque = selectedMode === "Cheque/DD" ? paidAmt : 0;
+      const online = selectedMode === "Online" ? paidAmt : 0;
+      const totalTendered = paidAmt;
+      const allowDiscountNow = typeof canCurrentUserEditFeeDiscount === "function"
+        ? canCurrentUserEditFeeDiscount()
+        : ["SuperAdmin", "Admin", "Accounts"].includes(currentRole);
+      const discountAmt = allowDiscountNow
         ? Math.min(selectedTotal, Math.max(0, Math.round(Number(_iesFeeUi.discount) || 0)))
         : 0;
 
       if ((totalTendered + discountAmt) <= 0) {
-        showToast("Enter a payment amount (Cash, Card, Cheque/DD, Online) or Discount.", "warning");
+        showToast("Enter a Paid Amount or Discount.", "warning");
         return;
       }
       if ((totalTendered + discountAmt) > selectedTotal) {
@@ -1497,7 +1494,7 @@ function quickSelectStudentForPayment(id) {
 function bulkGenerateMonthlyFees() {
   if (typeof guardActionPerm === "function" && !guardActionPerm("create", "generate monthly fee dues", "fee")) return;
   const sessionMonths = typeof getAcademicSessionMonths === "function" ? getAcademicSessionMonths() : [];
-  const currentYm = (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const currentYm = (typeof today === "function" ? today() : iesGetSchoolIsoDate()).slice(0, 7);
   const defaultYm = sessionMonths.some(m => m.ym === currentYm) ? currentYm : (sessionMonths[0]?.ym || currentYm);
   const sessionLabel = (S.cfg && S.cfg.session) || (typeof AY !== "undefined" ? AY : "2026-27");
 
@@ -1644,7 +1641,7 @@ function processFeeRefund() {
     amt: -amt,
     mode: "Refund",
     ref: "Authorized Reversal: " + reason,
-    by: currentRole === "Admin" || currentRole === "SuperAdmin" ? "Administrator" : "Principal"
+    by: (typeof getActiveSessionUser === "function" && getActiveSessionUser()?.name) || (currentRole === "Admin" || currentRole === "SuperAdmin" ? "Administrator" : currentRole === "Accounts" ? "Sunita Devi" : "Principal")
   };
 
   S.pays.push(refundRecord);

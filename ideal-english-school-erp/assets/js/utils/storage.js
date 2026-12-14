@@ -231,9 +231,15 @@ async function syncFromServerState(force = false) {
         cache: "no-store",
         credentials: "same-origin"
       });
+      const rttEnd = Date.now();
       if (!resp.ok) return false;
       const res = await resp.json().catch(() => null);
       if (!res || !res.success) return false;
+
+      if (res.serverEpochMs && typeof iesUpdateServerClockOffset === "function") {
+        iesUpdateServerClockOffset(res.serverEpochMs, rttEnd - now);
+        if (typeof iesRefreshLiveClockDom === "function") iesRefreshLiveClockDom();
+      }
 
       if (res.unchanged) {
         if (res.version) _iesLastSyncedVersion = Number(res.version) || _iesLastSyncedVersion;
@@ -283,10 +289,13 @@ async function syncFromServerState(force = false) {
           || JSON.stringify((S && S.not) || []) !== JSON.stringify(res.state.not || [])
           || JSON.stringify((S && S.tt_alloc) || {}) !== JSON.stringify(res.state.tt_alloc || {})
           || JSON.stringify((S && S.proxies) || []) !== JSON.stringify(res.state.proxies || [])
+          || JSON.stringify((S && S.calendarEvents) || []) !== JSON.stringify(res.state.calendarEvents || [])
+          || String((S && S.cfg && S.cfg.timezone) || "Asia/Kolkata") !== String((res.state.cfg && res.state.cfg.timezone) || "Asia/Kolkata")
           || String((S && S.cfg && S.cfg.attCutoffTime) || "13:00") !== String((res.state.cfg && res.state.cfg.attCutoffTime) || "13:00");
 
         if (changed || force) {
           _iesApplySyncedStateObject(res.state, srvVer);
+          if (typeof iesRefreshLiveClockDom === "function") iesRefreshLiveClockDom();
           return changed;
         }
         _iesLastSyncedVersion = srvVer;
@@ -394,9 +403,12 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 const logAction = (text, userRole = (typeof currentRole !== "undefined" ? currentRole : "Admin")) => {
   if (typeof S === "undefined" || !S) return;
   S.log = S.log || [];
+  const formattedStamp = typeof iesFormatSchoolDateTime === "function"
+    ? iesFormatSchoolDateTime()
+    : new Date().toLocaleString("en-IN");
   S.log.unshift({
     t: text,
-    d: new Date().toLocaleString("en-IN"),
+    d: formattedStamp,
     r: userRole
   });
   if (S.log.length > 200) S.log.pop();

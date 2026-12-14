@@ -54,7 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET") {
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    if (!in_array($user["role"], ["SuperAdmin", "Admin", "Principal", "DataOperator"], true)) {
+    if (!in_array($user["role"], ["SuperAdmin", "Admin", "Principal", "DataOperator", "Accounts"], true)) {
         iesJsonResponse(["success" => false, "message" => "Forbidden: Administrative privileges required."], 403);
     }
 

@@ -24,6 +24,9 @@ function navigateTo(viewName) {
     const bd = document.getElementById("sidebarBackdrop");
     if (sb) sb.classList.remove("show");
     if (bd) bd.classList.remove("show");
+    if (typeof iesRefreshLiveClockDom === "function") {
+      iesRefreshLiveClockDom();
+    }
     window.scrollTo(0, 0);
   };
 
@@ -203,6 +206,9 @@ function navigateTo(viewName) {
   const duesCount = S.stu.filter(s => s.due > 0).length;
   const bFee = $("#badgeFeeDue"); if (bFee) bFee.innerText = duesCount > 0 ? duesCount + " Dues" : "Clear";
 
+  if (typeof iesRefreshLiveClockDom === "function") {
+    iesRefreshLiveClockDom();
+  }
   window.scrollTo(0, 0);
 }
 

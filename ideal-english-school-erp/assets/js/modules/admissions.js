@@ -285,7 +285,7 @@ const OFFICIAL_IES_FEE_SHEET_IMG = "data:image/jpeg;base64,' + $b64 + @'";
 // Official 2026-27 Fee Schedule by Class
 const IES_DETAILED_FEE_SCHEDULE = {
   items: [
-    "1. Tuition Fee (Monthly)",
+    "1. Tuition Fee (April)",
     "2. Admission Fee",
     "3. Development Fee",
     "4. Re-admission Fee",
@@ -643,7 +643,7 @@ function renderAdmissionStep(stepNumber) {
                   <small style="color:var(--text-muted);">Applicable schedule for Class ${rom(d.cls)} &middot; Dholai Bazaar, Cachar, Assam</small>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  ${(typeof openFeeStructureEditorModal === "function" && ["SuperAdmin", "Admin", "Accountant", "Principal", "DataOperator"].includes(currentRole)) ? `
+                  ${(typeof openFeeStructureEditorModal === "function" && ["SuperAdmin", "Admin", "Accountant", "Accounts", "Principal", "DataOperator"].includes(currentRole)) ? `
                     <button type="button" class="btn btn-primary btn-sm" onclick="openFeeStructureEditorModal({ type: 'admission', cls: '${esc(clsKey)}', returnTo: 'admission_step2' })">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                       Edit Fee Structure
@@ -1014,7 +1014,7 @@ const OFFICIAL_IES_OLD_FEE_SHEET_IMG = "data:image/jpeg;base64,' + $oldFeeB64 + 
 // Classwise Fee Structure (OLD / Existing Student Renewal) 2026-27
 const IES_OLD_FEE_SCHEDULE = {
   items: [
-    "1. Tuition Fee (Jan/Feb monthly)",
+    "1. Tuition Fee (April)",
     "2. Admission Fee",
     "3. Development Fees",
     "4. Establishment Fees",
@@ -1326,7 +1326,7 @@ function renderPromotionStep(step) {
                   <small style="color:var(--text-muted);">Schedule for Promoted Students &middot; Class ${rom(targetCls)} &middot; Dholai Bazaar</small>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  ${(typeof openFeeStructureEditorModal === "function" && ["SuperAdmin", "Admin", "Accountant", "Principal", "DataOperator"].includes(currentRole)) ? `
+                  ${(typeof openFeeStructureEditorModal === "function" && ["SuperAdmin", "Admin", "Accountant", "Accounts", "Principal", "DataOperator"].includes(currentRole)) ? `
                     <button type="button" class="btn btn-primary btn-sm" onclick="openFeeStructureEditorModal({ type: 'renewal', cls: '${esc(targetCls)}', returnTo: 'promotion_step2' })">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                       Edit Renewal Fee Structure

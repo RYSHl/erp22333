@@ -552,7 +552,7 @@ function executePayrollApproval(monthStr, isApprove) {
     currentPr.locked = true;
     currentPr._autoSeeded = false;
     currentPr.approvedBy = "L. Makhan Singha (Headmaster)";
-    currentPr.approvedAt = new Date().toLocaleString("en-IN");
+    currentPr.approvedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN");
     currentPr.approvalRemarks = remarks;
 
     // Automatically post salary disbursement to financial ledger (Flowchart 02 & 08)
@@ -585,7 +585,7 @@ function executePayrollApproval(monthStr, isApprove) {
     currentPr.status = "Rejected";
     currentPr.locked = false;
     currentPr.rejectionReason = remarks;
-    currentPr.rejectedAt = new Date().toLocaleString("en-IN");
+    currentPr.rejectedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN");
 
     saveState();
     logAction(`Rejected payroll draft for ${monthStr}. Reason: ${remarks}`);
@@ -638,7 +638,7 @@ function renderBankAnnexureHtml() {
 }
 
 function setOfficialAnnexureMonthParts(yearVal, monthNumStr) {
-  const yr = String(yearVal || "").replace(/\D/g, "").slice(0, 4) || String(new Date().getFullYear());
+  const yr = String(yearVal || "").replace(/\D/g, "").slice(0, 4) || today().slice(0, 4);
   const mo = String(monthNumStr || "11").padStart(2, "0");
   const newKey = `${yr}-${mo}`;
   activeSalaryMonth = newKey;
@@ -1646,10 +1646,10 @@ function recordBankSubmissionModal(monthStr, templateId) {
       beneficiaryCount: currentPr.staffCount,
       totalAmount: currentPr.totalNet,
       status: st,
-      createdAt: new Date().toLocaleString("en-IN"),
+      createdAt: typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN"),
       createdBy: currentRole,
       bankReference: utr,
-      reconciledAt: new Date().toLocaleString("en-IN"),
+      reconciledAt: typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN"),
       locked: true
     });
 

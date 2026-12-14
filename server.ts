@@ -321,16 +321,57 @@ if (serverStateStore.state) {
   syncRuntimeAccountsFromState(serverStateStore.state);
 }
 
-function getSchoolNowIST(): { dateStr: string; timeStr: string; stampStr: string } {
+function resolveSchoolTimeZone(tzOverride?: unknown): string {
+  const candidate = String(
+    tzOverride ||
+    serverStateStore.state?.cfg?.timezone ||
+    'Asia/Kolkata'
+  ).trim();
+  if (candidate) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: candidate }).format(new Date());
+      return candidate;
+    } catch {
+      // Fall back to default school timezone
+    }
+  }
+  return 'Asia/Kolkata';
+}
+
+function getSchoolTimeZoneShort(now: Date, tz: string): string {
+  if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return 'IST';
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      timeZoneName: 'short',
+    }).formatToParts(now);
+    const shortVal = parts.find((p) => p.type === 'timeZoneName')?.value;
+    if (shortVal) return shortVal;
+  } catch {
+    // Ignore
+  }
+  return tz;
+}
+
+function getSchoolNow(tzOverride?: unknown): {
+  dateStr: string;
+  timeStr: string;
+  stampStr: string;
+  timezone: string;
+  tzShort: string;
+  serverEpochMs: number;
+} {
   const now = new Date();
+  const timezone = resolveSchoolTimeZone(tzOverride);
+  const tzShort = getSchoolTimeZoneShort(now, timezone);
   const dateStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
+    timeZone: timezone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(now);
   const timeParts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
+    timeZone: timezone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -339,12 +380,19 @@ function getSchoolNowIST(): { dateStr: string; timeStr: string; stampStr: string
   const hh = rawHh === '24' ? '00' : rawHh.padStart(2, '0');
   const mm = (timeParts.find((p) => p.type === 'minute')?.value || '00').padStart(2, '0');
   const time12 = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
+    timeZone: timezone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
   }).format(now);
-  return { dateStr, timeStr: `${hh}:${mm}`, stampStr: `${dateStr} ${time12} IST` };
+  return {
+    dateStr,
+    timeStr: `${hh}:${mm}`,
+    stampStr: `${dateStr} ${time12} ${tzShort}`,
+    timezone,
+    tzShort,
+    serverEpochMs: now.getTime(),
+  };
 }
 
 function normalizeAttCutoffTime(raw: unknown): string {
@@ -476,10 +524,12 @@ function sanitizeStateSyncAttendanceWrites(
   }
 
   const srvCutoff = normalizeAttCutoffTime(existingState?.cfg?.attCutoffTime);
+  const srvTimezone = resolveSchoolTimeZone(existingState?.cfg?.timezone);
   if (!nextState.cfg || typeof nextState.cfg !== 'object') {
     nextState.cfg = typeof existingState.cfg === 'object' && existingState.cfg ? { ...existingState.cfg } : {};
   }
   nextState.cfg.attCutoffTime = srvCutoff;
+  nextState.cfg.timezone = srvTimezone;
 
   const srvAtt = existingState.att && typeof existingState.att === 'object' ? existingState.att : {};
   const srvAttMeta = existingState.attMeta && typeof existingState.attMeta === 'object' ? existingState.attMeta : {};
@@ -490,7 +540,7 @@ function sanitizeStateSyncAttendanceWrites(
     nextState.att = srvAtt;
     nextState.attMeta = srvAttMeta;
   } else {
-    const nowIst = getSchoolNowIST();
+    const nowIst = getSchoolNow(srvTimezone);
     const withinWindow = nowIst.timeStr < srvCutoff;
     const teacherAssignedCls =
       activeUser.role === 'Teacher' ? resolveTeacherClassFromState(existingState, activeUser).assignedClass : null;
@@ -728,8 +778,13 @@ function renderErpDocument(user: SessionUser | null, loginOnly = false): string 
   const loginHtml = readErpPartial(path.join('login.php'));
   const footerHtml = readErpPartial(path.join('includes', 'footer.php'));
 
+  const bootClockScript = `<script>window.IES_SERVER_BOOT_MS=${Date.now()};window.IES_CLIENT_BOOT_MS=Date.now();window.IES_SERVER_TIMEZONE=${JSON.stringify(resolveSchoolTimeZone())};</script>`;
+  const injectedFooterHtml = footerHtml.includes('</body>')
+    ? footerHtml.replace('</body>', `${bootClockScript}\n</body>`)
+    : `${footerHtml}\n${bootClockScript}`;
+
   if (loginOnly) {
-    return `${headerHtml}${loginHtml}${footerHtml}`;
+    return `${headerHtml}${loginHtml}${injectedFooterHtml}`;
   }
 
   const sidebarHtml = readErpPartial(path.join('includes', 'sidebar.php'));
@@ -756,7 +811,7 @@ function renderErpDocument(user: SessionUser | null, loginOnly = false): string 
 </div>
 `;
 
-  return `${headerHtml}${loginHtml}${appShellHtml}${footerHtml}`;
+  return `${headerHtml}${loginHtml}${appShellHtml}${injectedFooterHtml}`;
 }
 
 async function startServer() {
@@ -861,13 +916,17 @@ async function startServer() {
         return;
       }
       const activeUser = getSessionUser(req);
-      if (!activeUser || !['SuperAdmin', 'Admin', 'Principal', 'DataOperator'].includes(activeUser.role)) {
+      if (!activeUser || !['SuperAdmin', 'Admin', 'Principal', 'DataOperator', 'Accounts'].includes(activeUser.role)) {
         res.status(403).json({ success: false, message: 'Forbidden' });
         return;
       }
       const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const role = typeof req.body?.role === 'string' ? req.body.role.trim() : 'Student';
+      if (role !== 'Student' && !['SuperAdmin', 'Admin'].includes(activeUser.role)) {
+        res.status(403).json({ success: false, message: 'Only Admin or SuperAdmin can provision non-student accounts.' });
+        return;
+      }
       const existing = username ? runtimeAccounts.get(username.toLowerCase()) : undefined;
       if (!username || (!password && !existing)) {
         res.status(400).json({ success: false, message: 'Username and password required.' });
@@ -921,7 +980,7 @@ async function startServer() {
         res.status(403).json({ success: false, message: 'Forbidden origin' });
         return;
       }
-      if (!['SuperAdmin', 'Admin', 'Principal', 'DataOperator'].includes(activeUser.role)) {
+      if (!['SuperAdmin', 'Admin', 'Principal', 'DataOperator', 'Accounts'].includes(activeUser.role)) {
         res.status(403).json({ success: false, message: 'Forbidden' });
         return;
       }
@@ -1032,6 +1091,21 @@ async function startServer() {
     pays: [],
   };
 
+  app.get(['/api/time', '/api/time.php'], (req: Request, res: Response) => {
+    const requestedTz = typeof req.query?.tz === 'string' ? req.query.tz : undefined;
+    const nowInfo = getSchoolNow(requestedTz);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.json({
+      success: true,
+      serverEpochMs: nowInfo.serverEpochMs,
+      timezone: nowInfo.timezone,
+      tzShort: nowInfo.tzShort,
+      dateStr: nowInfo.dateStr,
+      timeStr: nowInfo.timeStr,
+      stampStr: nowInfo.stampStr,
+    });
+  });
+
   app.all(['/api/state_sync', '/api/state_sync.php'], (req: Request, res: Response) => {
     const activeUser = getSessionUser(req);
     if (!activeUser) {
@@ -1054,8 +1128,18 @@ async function startServer() {
         return;
       }
       const sanitizedState = sanitizeStateSyncAttendanceWrites(nextState, serverStateStore.state, activeUser);
+      if (sanitizedState.cfg && typeof sanitizedState.cfg === 'object') {
+        sanitizedState.cfg.timezone = resolveSchoolTimeZone(sanitizedState.cfg.timezone);
+      }
       const version = persistServerStateStore(sanitizedState);
-      res.json({ success: true, mode: 'server-sync', version, updatedAt: serverStateStore.updatedAt });
+      res.json({
+        success: true,
+        mode: 'server-sync',
+        version,
+        updatedAt: serverStateStore.updatedAt,
+        serverEpochMs: Date.now(),
+        timezone: resolveSchoolTimeZone(),
+      });
       return;
     }
 
@@ -1068,6 +1152,8 @@ async function startServer() {
         unchanged: true,
         version: serverStateStore.version,
         updatedAt: serverStateStore.updatedAt,
+        serverEpochMs: Date.now(),
+        timezone: resolveSchoolTimeZone(),
       });
       return;
     }
@@ -1084,6 +1170,8 @@ async function startServer() {
       mode: 'server-sync',
       version: serverStateStore.version,
       updatedAt: serverStateStore.updatedAt,
+      serverEpochMs: Date.now(),
+      timezone: resolveSchoolTimeZone(),
       state: serverStateStore.state,
       relationalPatch: hasPatch ? relationalPatchStore : null,
     });
@@ -1312,7 +1400,7 @@ async function startServer() {
       }
 
       const isHigherPost = ['SuperAdmin', 'Admin', 'Principal'].includes(activeUser.role);
-      const nowIst = getSchoolNowIST();
+      const nowIst = getSchoolNow();
       const cutoffTime = normalizeAttCutoffTime(serverStateStore.state?.cfg?.attCutoffTime);
       const cutoffLabel = formatAttCutoffLabel12h(cutoffTime);
 
@@ -1457,7 +1545,7 @@ async function startServer() {
       }
 
       if (st && typeof st === 'object') {
-        const nowIst = getSchoolNowIST();
+        const nowIst = getSchoolNow();
         const actorName = String(activeUser.name || activeUser.username || activeUser.role).slice(0, 80);
         st.ev = st.ev && typeof st.ev === 'object' ? st.ev : {};
         st.evMeta = st.evMeta && typeof st.evMeta === 'object' ? st.evMeta : {};

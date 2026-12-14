@@ -104,8 +104,8 @@ function sa_initSuperAdmin() {
         isSystem: true,
         isCustom: false,
         status: "active",
-        desc: "Fee collection counter: records cash / UPI payments, generates official vouchers, tracks dues, and records school expenses.",
-        allowedViews: ["fee", "dash", "stu", "exp", "prc", "not", "rep"],
+        desc: "Fee collection counter & student intake: admits new students, manages student fee dues, records cash / UPI payments, generates official vouchers, and records school expenses.",
+        allowedViews: ["fee", "adm", "stu", "dash", "exp", "prc", "not", "rep"],
         defaultView: "fee"
       },
       Teacher: {
@@ -225,7 +225,7 @@ function sa_initSuperAdmin() {
       { id: "iep", name: "IEP & Special Support", code: "ACAD_IEP", cat: "Academic Management", status: "active", view: "iep", desc: "Individualized Education Plans, remedial tracking, sensory accommodations, and psychologist notes.", roles: ["SuperAdmin", "Admin", "Principal"] },
 
       // Category 2: Administration
-      { id: "adm", name: "Admission Management", code: "ADM_INTAKE", cat: "Administration", status: "active", view: "adm", desc: "New candidate intake, blank admission form generation, RTE quota verification, and enrollment numbering.", roles: ["SuperAdmin", "Admin", "Principal", "DataOperator", "OfficeStaff"] },
+      { id: "adm", name: "Admission Management", code: "ADM_INTAKE", cat: "Administration", status: "active", view: "adm", desc: "New candidate intake, blank admission form generation, RTE quota verification, and enrollment numbering.", roles: ["SuperAdmin", "Admin", "Principal", "DataOperator", "Accounts", "OfficeStaff"] },
       { id: "prc", name: "Print Centre & ID Cards", code: "ADM_PRINT", cat: "Administration", status: "active", view: "prc", desc: "Direct production terminal for student ID cards, faculty badges, admit cards, and certificates.", roles: ["SuperAdmin", "Admin", "Principal", "DataOperator", "OfficeStaff", "Accounts"] },
       { id: "not", name: "Notice & Circular Board", code: "ADM_NOTICES", cat: "Administration", status: "active", view: "not", desc: "Official school notices, circular uploads, PDF attachments, and holiday broadcasts.", roles: ["SuperAdmin", "Admin", "Principal", "VicePrincipal", "DataOperator", "Teacher", "ClassTeacher", "OfficeStaff", "Librarian", "Student", "Parent"] },
       { id: "stf_att", name: "Staff Attendance & Leave", code: "ADM_STAFF_ATT", cat: "Administration", status: "active", view: "stf_att", desc: "Biometric and daily staff attendance registers, casual/medical leave requisitions, and approvals.", roles: ["SuperAdmin", "Admin", "Principal"] },
@@ -266,7 +266,11 @@ function sa_initSuperAdmin() {
         Admin: [...allPermLevels],
         Principal: ["view", "create", "edit", "approve", "print", "download", "export", "manage"],
         VicePrincipal: ["view", "create", "edit", "print", "download"],
-        Accounts: m.cat === "Finance" ? ["view", "create", "edit", "print", "download", "export", "manage"] : ["view", "print"],
+        Accounts: m.id === "fee"
+          ? ["view", "create", "edit", "approve", "print", "download", "export", "manage"]
+          : (m.cat === "Finance"
+            ? ["view", "create", "edit", "print", "download", "export", "manage"]
+            : (["adm", "stu"].includes(m.id) ? ["view", "create", "edit", "print", "download"] : ["view", "print"])),
         DataOperator: ["stu", "adm", "att", "exm", "prc"].includes(m.id)
           ? ["view", "create", "edit", "print", "download"]
           : (["fee", "stf", "not", "dash"].includes(m.id) ? ["view", "print"] : []),
@@ -417,6 +421,8 @@ function sa_reconcileSuperAdminCatalog() {
   let dirty = false;
   const isV2Migration = Number(sa._catalogVersion || 0) < 2;
   const isV3Migration = Number(sa._catalogVersion || 0) < 3;
+  const isV4Migration = Number(sa._catalogVersion || 0) < 4;
+  const isV5Migration = Number(sa._catalogVersion || 0) < 5;
 
   // 1. Canonical roles ensure + Accountant -> Accounts migration
   if (!sa.roles || typeof sa.roles !== "object") sa.roles = {};
@@ -438,7 +444,7 @@ function sa_reconcileSuperAdminCatalog() {
     Admin: { id: "Admin", name: "Administrator (Master)", code: "ADMIN", dept: "Administration", badge: "Admin", badgeClass: "badge-primary", isSystem: true, isCustom: false, status: "active", desc: "Full operational access across school modules: Student Directory, Admissions, Fee Counter, Accounts, Payroll, Examinations, Print Centre, System Settings.", allowedViews: (typeof ALL_SYSTEM_VIEWS !== "undefined" ? ALL_SYSTEM_VIEWS : []).concat(["superadmin"]), defaultView: "dash" },
     Principal: { id: "Principal", name: "Principal / Headmaster", code: "PRINCIPAL", dept: "Academics", badge: "Principal", badgeClass: "badge-info", isSystem: true, isCustom: false, status: "active", desc: "Academic & institutional oversight: monitors class attendance, student directory, 4-evaluation progress, marks verification, staff leave approvals.", allowedViews: ["dash", "acad", "stu", "adm", "att", "cls", "exm", "prc", "stf", "stf_att", "proxy", "pay", "tt", "hw", "not", "iep", "por", "rep", "aud"], defaultView: "dash" },
     VicePrincipal: { id: "VicePrincipal", name: "Vice Principal", code: "VP", dept: "Academics", badge: "Vice Principal", badgeClass: "badge-info", isSystem: true, isCustom: false, status: "active", desc: "Academic coordination: timetable scheduling, classroom duty supervision, teacher substitute management, and student discipline records.", allowedViews: ["dash", "acad", "stu", "att", "cls", "exm", "tt", "hw", "not", "rep"], defaultView: "dash" },
-    Accounts: { id: "Accounts", name: "Accounts Staff (Cashier)", code: "ACCOUNTS", dept: "Finance", badge: "Accounts Cashier", badgeClass: "badge-success", isSystem: true, isCustom: false, status: "active", desc: "Fee collection counter: records cash / UPI payments, generates official vouchers, tracks dues, and records school expenses.", allowedViews: ["fee", "dash", "stu", "exp", "prc", "not", "rep"], defaultView: "fee" },
+    Accounts: { id: "Accounts", name: "Accounts Staff (Cashier)", code: "ACCOUNTS", dept: "Finance", badge: "Accounts Cashier", badgeClass: "badge-success", isSystem: true, isCustom: false, status: "active", desc: "Fee collection counter & student intake: admits new students, manages student fee dues, records cash / UPI payments, generates official vouchers, and records school expenses.", allowedViews: ["fee", "adm", "stu", "dash", "exp", "prc", "not", "rep"], defaultView: "fee" },
     DataOperator: { id: "DataOperator", name: "Data Operator", code: "DATA_OPERATOR", dept: "Data Operations", badge: "Data Operator", badgeClass: "badge-warning", isSystem: true, isCustom: false, status: "active", desc: "Operational data entry specialist: Student management, admissions, 4-evaluation exam marks entry, marksheet & ID card printing, daily attendance entry, and read-only fee dues viewing.", allowedViews: ["dash", "stu", "adm", "exm", "prc", "att", "fee", "stf", "not"], defaultView: "stu" },
     Teacher: { id: "Teacher", name: "Teaching Faculty", code: "TEACHER", dept: "Academics", badge: "Teacher", badgeClass: "badge-warning", isSystem: true, isCustom: false, status: "active", desc: "Teaching faculty: assigned classes, student roll register, daily attendance (Class Teachers), subject marks entry, proxy log, and homework.", allowedViews: ["thome", "tprof", "cls", "sub", "tt", "att", "tatt", "tproxy", "hw", "exm", "not"], defaultView: "thome" },
     ClassTeacher: { id: "ClassTeacher", name: "Class Teacher", code: "CLASS_TEACHER", dept: "Academics", badge: "Class Teacher", badgeClass: "badge-warning", isSystem: true, isCustom: false, status: "active", desc: "Class incharge: manages morning attendance registers, student diary, progress cards, parent communication, proxy classes, and evaluations.", allowedViews: ["thome", "tprof", "cls", "sub", "tt", "att", "tatt", "tproxy", "hw", "exm", "not"], defaultView: "thome" },
@@ -554,7 +560,13 @@ function sa_reconcileSuperAdminCatalog() {
         if (rk === "SuperAdmin" || rk === "Admin") row[rk] = [...allPermLevels];
         else if (rk === "Principal") row[rk] = ["view", "create", "edit", "approve", "print", "download", "export", "manage"];
         else if (rk === "VicePrincipal") row[rk] = ["view", "create", "edit", "print", "download"];
-        else if (rk === "Accounts") row[rk] = m.cat === "Finance" ? ["view", "create", "edit", "print", "download", "export", "manage"] : ["view", "print"];
+        else if (rk === "Accounts") {
+          row[rk] = m.id === "fee"
+            ? ["view", "create", "edit", "approve", "print", "download", "export", "manage"]
+            : (m.cat === "Finance"
+              ? ["view", "create", "edit", "print", "download", "export", "manage"]
+              : (["adm", "stu"].includes(m.id) ? ["view", "create", "edit", "print", "download"] : ["view", "print"]));
+        }
         else if (rk === "DataOperator") {
           row[rk] = ["stu", "adm", "att", "exm", "prc"].includes(m.id)
             ? ["view", "create", "edit", "print", "download"]
@@ -653,6 +665,60 @@ function sa_reconcileSuperAdminCatalog() {
     dirty = true;
   } else if (isV2Migration) {
     sa._catalogVersion = 3;
+    dirty = true;
+  }
+
+  // 7. V4 migration: grant Accounts staff Admissions (adm) & Student enrollment (create/edit) access
+  if (isV4Migration) {
+    if (sa.roles && sa.roles.Accounts) {
+      if (!Array.isArray(sa.roles.Accounts.allowedViews)) {
+        sa.roles.Accounts.allowedViews = ["fee", "adm", "stu", "dash", "exp", "prc", "not", "rep"];
+        dirty = true;
+      } else {
+        ["adm", "stu"].forEach(v => {
+          if (!sa.roles.Accounts.allowedViews.includes(v)) {
+            sa.roles.Accounts.allowedViews.push(v);
+            dirty = true;
+          }
+        });
+      }
+      if (String(sa.roles.Accounts.desc || "").startsWith("Fee collection counter: records cash")) {
+        sa.roles.Accounts.desc = "Fee collection counter & student intake: admits new students, manages student fee dues, records cash / UPI payments, generates official vouchers, and records school expenses.";
+        dirty = true;
+      }
+    }
+    const admMod = sa.modules.find(m => m && m.id === "adm");
+    if (admMod && Array.isArray(admMod.roles) && !admMod.roles.includes("Accounts")) {
+      admMod.roles.push("Accounts");
+      dirty = true;
+    }
+    ["adm", "stu"].forEach(modKey => {
+      if (!sa.permissionsMatrix[modKey] || typeof sa.permissionsMatrix[modKey] !== "object") {
+        sa.permissionsMatrix[modKey] = {};
+      }
+      const existingPerms = Array.isArray(sa.permissionsMatrix[modKey].Accounts) ? sa.permissionsMatrix[modKey].Accounts : [];
+      const mergedPerms = Array.from(new Set(existingPerms.concat(["view", "create", "edit", "print", "download"])));
+      if (mergedPerms.length !== existingPerms.length) {
+        sa.permissionsMatrix[modKey].Accounts = mergedPerms;
+        dirty = true;
+      }
+    });
+    sa._catalogVersion = 4;
+    dirty = true;
+  }
+
+  // 8. V5 migration: grant Accounts staff Fee Discount & Concession approval access
+  if (isV5Migration) {
+    if (!sa.permissionsMatrix.fee || typeof sa.permissionsMatrix.fee !== "object") {
+      sa.permissionsMatrix.fee = {};
+    }
+    const existingFeePerms = Array.isArray(sa.permissionsMatrix.fee.Accounts) ? sa.permissionsMatrix.fee.Accounts : [];
+    const mergedFeePerms = Array.from(new Set(existingFeePerms.concat(["view", "create", "edit", "approve", "print", "download", "export", "manage"])));
+    if (mergedFeePerms.length !== existingFeePerms.length) {
+      sa.permissionsMatrix.fee.Accounts = mergedFeePerms;
+      dirty = true;
+    }
+    sa._catalogVersion = 5;
     dirty = true;
   }
 
@@ -818,11 +884,10 @@ function sa_logSecurityAction(action, target, oldVal, newVal, details, status = 
   if (typeof S !== "undefined" && S) window.S = S; if (!window.S || !S.superadmin) sa_initSuperAdmin();
   if (!S.superadmin.securityLogs) S.superadmin.securityLogs = [];
 
-  const now = new Date();
-  const timeStr = now.getFullYear() + "-" +
-    String(now.getMonth() + 1).padStart(2, "0") + "-" +
-    String(now.getDate()).padStart(2, "0") + " " +
-    now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const nowInfo = typeof iesGetSchoolNow === "function" ? iesGetSchoolNow() : null;
+  const timeStr = nowInfo
+    ? `${nowInfo.dateStr} ${nowInfo.time12} ${nowInfo.tzShort}`
+    : (new Date().toISOString().slice(0, 10) + " " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
 
   const actor = (window.currentRole === "SuperAdmin" || window.currentRole === "Admin") ? "Super Admin" : (window.currentRole || "System");
 
@@ -1359,7 +1424,7 @@ function sa_saveUploadedTemplate(replaceId = "") {
       version: ver,
       status: shouldActivate ? "active" : "draft",
       uploadedBy: "Super Admin",
-      uploadedDate: new Date().toISOString().split("T")[0],
+      uploadedDate: typeof today === "function" ? today() : iesGetSchoolIsoDate(),
       description: desc || "Uploaded template design.",
       mappings: {}
     };
@@ -2463,7 +2528,7 @@ function sa_renderFeaturesTab(container) {
                   ${ov.restrictedClasses && ov.restrictedClasses.length > 0 && ov.restrictedClasses !== 'all' ? `<span class="badge badge-secondary" style="font-size: 10px;">Classes: ${ov.restrictedClasses.join(", ")}</span>` : `<span style="color: var(--text-muted); font-size: 11px;">All classes</span>`}
                 </td>
                 <td style="padding: 10px 8px; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums;">
-                  ${ov.temporaryUntil ? new Date(ov.temporaryUntil).toLocaleDateString() : 'Permanent'}
+                  ${ov.temporaryUntil ? (typeof iesFormatSchoolDate === "function" ? iesFormatSchoolDate(ov.temporaryUntil) : new Date(ov.temporaryUntil).toLocaleDateString()) : 'Permanent'}
                 </td>
                 <td style="padding: 10px 8px; text-align: right; white-space: nowrap;">
                   <button class="btn btn-secondary btn-sm" onclick="sa_openIndividualPermissionModal(${ov.userId})" style="font-size: 11px; padding: 2px 8px; height: 26px; margin-right: 4px;">
@@ -4196,14 +4261,14 @@ function sa_submitApproveRequest(reqId) {
   document.querySelectorAll(".sa-ap-class-chk:checked").forEach(cb => classes.push(cb.value));
 
   let expiryDate = null;
-  const now = new Date();
+  const now = typeof iesGetCalibratedNow === "function" ? iesGetCalibratedNow() : new Date();
   if (duration === "7_days") expiryDate = new Date(now.getTime() + 7 * 86400000).toISOString();
   else if (duration === "14_days") expiryDate = new Date(now.getTime() + 14 * 86400000).toISOString();
   else if (duration === "30_days") expiryDate = new Date(now.getTime() + 30 * 86400000).toISOString();
-  else if (duration === "session") expiryDate = new Date("2027-03-31T23:59:59").toISOString();
+  else if (duration === "session") expiryDate = new Date("2027-03-31T23:59:59+05:30").toISOString();
 
   req.status = "approved";
-  req.reviewedAt = new Date().toLocaleString();
+  req.reviewedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString();
   req.reviewedBy = "Super Admin";
   req.reviewerNote = note;
 
@@ -4287,7 +4352,7 @@ function sa_rejectRequest(reqId) {
     confirmLabel: "Reject Request"
   }, (reason) => {
     req.status = "rejected";
-    req.reviewedAt = new Date().toLocaleString();
+    req.reviewedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString();
     req.reviewedBy = "Super Admin";
     req.reviewerNote = reason;
 
@@ -4317,7 +4382,7 @@ function sa_revokeRequest(reqId) {
     confirmClass: "btn-danger"
   }, () => {
     req.status = "revoked";
-    req.reviewedAt = new Date().toLocaleString();
+    req.reviewedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString();
 
     const rel = sa_getRelatedUserIdsAndKeys(req.userId);
     const ov = sa_resolveUserOverride(sa, req.userId, req.userRole);
@@ -4441,7 +4506,7 @@ function sa_submitUserAccessRequest() {
     requestedModuleName: modName,
     reason: reason,
     duration: duration,
-    submittedAt: new Date().toLocaleString(),
+    submittedAt: typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString(),
     status: "pending",
     reviewedAt: null,
     reviewedBy: null,
@@ -4535,7 +4600,7 @@ function sa_publishAnnouncement() {
   const sa = S.superadmin;
   if (!sa.globalSettings) sa.globalSettings = {};
   sa.globalSettings.systemAnnouncements = [
-    { id: "sa_ann_" + Date.now(), text: text, type: "info", active: true, time: new Date().toLocaleString() }
+    { id: "sa_ann_" + Date.now(), text: text, type: "info", active: true, time: typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString() }
   ];
 
   sa_logSecurityAction("ANNOUNCEMENT_BROADCAST", "System Notice Stream", "Previous Notice", text, "Broadcast announcement published.");
@@ -4639,7 +4704,7 @@ function sa_exportAuditCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `IES_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `IES_Audit_Log_${typeof today === "function" ? today() : iesGetSchoolIsoDate()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -4655,7 +4720,7 @@ function sa_printAuditLog() {
       <div style="border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 16px;">
         <h1 style="font-size: 18px; font-weight: 700; color: #1e3a8a; margin: 0;">IDEAL ENGLISH SCHOOL &middot; DHOLAI BAZAAR</h1>
         <p style="font-size: 12px; font-weight: 600; margin: 4px 0;">Official Security and Privilege Audit Report</p>
-        <small style="color: #666; font-size: 10px;">Generated on ${new Date().toLocaleString()}</small>
+        <small style="color: #666; font-size: 10px;">Generated on ${typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString()}</small>
       </div>
 
       <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
@@ -4708,7 +4773,7 @@ function sa_exportDatabaseBackup() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `IES_ERP_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `IES_ERP_Backup_${typeof today === "function" ? today() : iesGetSchoolIsoDate()}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

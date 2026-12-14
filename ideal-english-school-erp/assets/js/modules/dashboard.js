@@ -2818,15 +2818,23 @@ function renderDashboard() {
     ? `<div style="font-size:12.5px; color:var(--info); font-weight:600; margin-top:4px;">${esc(dashCfg.welcomeMsg)}</div>`
     : "";
 
+  const liveClockNow = typeof iesGetSchoolNow === "function"
+    ? iesGetSchoolNow()
+    : { dateStr: today(), time12Full: "", tzShort: "IST", timezone: "Asia/Kolkata", offsetLabel: "UTC+05:30", longDate: new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) };
+
   // Render Header Banner
   $("#headerBanner").innerHTML = `
     <div class="banner-top">
       <div>
         <h1 class="banner-title">Welcome, ${esc(currentRole)}</h1>
-        <p class="banner-sub">Ideal English School Administration &middot; Dholai Bazaar &middot; Session ${AY} &middot; Today is ${new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <p class="banner-sub">Ideal English School Administration &middot; Dholai Bazaar &middot; Session ${AY} &middot; Today is <span data-ies-live-date>${esc(liveClockNow.longDate)}</span></p>
         ${customWelcomeSub}
       </div>
       <div class="banner-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="openSchoolCalendarModal()" title="Open Linked School Calendar &amp; Time Zone Sync">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span data-ies-live-clock style="font-variant-numeric: tabular-nums;">${esc(liveClockNow.time12Full ? `${liveClockNow.time12Full} ${liveClockNow.tzShort}` : "Calendar & Time")}</span>
+        </button>
         ${isModActive("fee") ? `
           <button class="btn btn-primary btn-sm" onclick="navigateTo('fee')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
@@ -3453,48 +3461,75 @@ function renderDashboard() {
       </div>
       ` : ""}
 
-      ${isWidgetOn("calendar") ? `
+      ${isWidgetOn("calendar") ? (() => {
+        const calNow = typeof iesGetSchoolNow === "function" ? iesGetSchoolNow() : { dateStr: today(), time12Full: "", tzShort: "IST", timezone: "Asia/Kolkata", offsetLabel: "UTC+05:30" };
+        const allCalEvents = typeof iesGetLinkedCalendarEvents === "function" ? iesGetLinkedCalendarEvents({ includeFeeDues: true }) : [];
+        const upcomingEvents = allCalEvents.filter(ev => ev.date >= calNow.dateStr);
+        const displayEvents = (upcomingEvents.length >= 4 ? upcomingEvents : allCalEvents.slice(-4)).slice(0, 4);
+        const monthAbbrs = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+        const catColor = {
+          Holiday: "var(--danger)",
+          Exam: "var(--stat-blue)",
+          "Fee Due": "var(--warning)",
+          Academic: "var(--stat-purple)",
+          Event: "var(--success)",
+          Notice: "var(--info)"
+        };
+        const toDayNum = iso => {
+          const [yy, mm, dd] = String(iso || "").split("-").map(n => parseInt(n, 10));
+          return Date.UTC(yy || 2026, (mm || 1) - 1, dd || 1) / 86400000;
+        };
+        const todayNum = toDayNum(calNow.dateStr);
+
+        return `
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">Academic Calendar &amp; Evaluations</div>
-            <div class="card-subtitle">Upcoming term exams, events &amp; holidays</div>
+            <div class="card-title">Academic Calendar &amp; Time Sync</div>
+            <div class="card-subtitle">Linked to <span data-ies-live-tz>${esc(calNow.timezone)} (${esc(calNow.offsetLabel)})</span> &middot; Live Holidays, Exams &amp; Fee Due Dates</div>
           </div>
-          <button class="btn btn-secondary btn-sm" onclick="navigateTo('exm')">View Marks</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="openSchoolCalendarModal()">Calendar &amp; Time Zone</button>
+            <button class="btn btn-secondary btn-sm" onclick="navigateTo('exm')">View Marks</button>
+          </div>
         </div>
         <div class="card-body" style="padding: 12px 16px;">
-          <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); align-items: center;">
-            <div style="background: var(--stat-purple); color: #fff; width: 44px; height: 44px; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; flex-shrink: 0;">
-              <span>NOV</span><span style="font-size: 14px;">14</span>
-            </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border-radius: 8px; background: var(--bg-subtle-panel); border: 1px solid var(--border-subtle); font-size: 0.78rem;">
             <div>
-              <div style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">Children's Day &amp; Cultural Meet</div>
-              <div style="font-size: 0.78rem; color: var(--text-secondary);">Inter-house sports and cultural exhibitions on school grounds</div>
+              <strong style="color: var(--text-main);" data-ies-live-clock>${esc(calNow.time12Full ? `${calNow.time12Full} ${calNow.tzShort}` : calNow.dateStr)}</strong>
+              <span style="color: var(--text-muted);"> &middot; <span data-ies-live-date>${esc(calNow.longDate || calNow.dateStr)}</span></span>
             </div>
+            <span style="color: var(--text-secondary); font-weight: 600;" data-ies-live-cutoff></span>
           </div>
-
-          <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); align-items: center;">
-            <div style="background: var(--stat-coral); color: #fff; width: 44px; height: 44px; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; flex-shrink: 0;">
-              <span>DEC</span><span style="font-size: 14px;">10</span>
-            </div>
-            <div>
-              <div style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">2nd Unit Test &amp; Term Exams</div>
-              <div style="font-size: 0.78rem; color: var(--text-secondary);">Comprehensive assessment across English, Math, Bengali/Hindi, EVS</div>
-            </div>
-          </div>
-
-          <div style="display: flex; gap: 12px; padding: 10px 0; align-items: center;">
-            <div style="background: var(--stat-blue); color: #fff; width: 44px; height: 44px; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; flex-shrink: 0;">
-              <span>MAR</span><span style="font-size: 14px;">15</span>
-            </div>
-            <div>
-              <div style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">Annual Result Declaration &middot; Progress Reports</div>
-              <div style="font-size: 0.78rem; color: var(--text-secondary);">Official issuance of signed marksheets with HM seal &amp; QR verification</div>
-            </div>
-          </div>
+          ${displayEvents.length === 0 ? `
+            <div style="padding: 14px 4px; color: var(--text-muted); font-size: 0.84rem;">No calendar events scheduled yet. Click "Calendar &amp; Time Zone" to add events or holidays.</div>
+          ` : displayEvents.map((ev, idx) => {
+            const parts = String(ev.date).split("-");
+            const moAbbr = monthAbbrs[(parseInt(parts[1], 10) || 1) - 1] || "SCH";
+            const dayNumStr = parts[2] || "01";
+            const diffDays = Math.round(toDayNum(ev.date) - todayNum);
+            const relLabel = diffDays === 0 ? "Today" : (diffDays === 1 ? "Tomorrow" : (diffDays > 1 ? `In ${diffDays}d` : `${Math.abs(diffDays)}d ago`));
+            const pillBg = catColor[ev.category] || "var(--stat-purple)";
+            const borderBottom = idx < displayEvents.length - 1 ? "border-bottom: 1px solid var(--border-subtle);" : "";
+            return `
+              <div onclick="openSchoolCalendarModal('${esc(ev.date)}')" style="display: flex; gap: 12px; padding: 10px 4px; ${borderBottom} align-items: center; cursor: pointer;">
+                <div style="background: ${pillBg}; color: ${ev.category === 'Fee Due' ? '#111827' : '#ffffff'}; width: 44px; height: 44px; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; flex-shrink: 0;">
+                  <span>${moAbbr}</span><span style="font-size: 14px;">${dayNumStr}</span>
+                </div>
+                <div style="min-width: 0; flex: 1;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">${esc(ev.title)}</span>
+                    <span class="badge ${diffDays === 0 ? 'badge-success' : (diffDays > 0 ? 'badge-info' : 'badge-secondary')}" style="font-size: 10px;">${esc(ev.category)} &middot; ${relLabel}</span>
+                  </div>
+                  <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px;">${esc(ev.desc || ev.date)}</div>
+                </div>
+              </div>
+            `;
+          }).join("")}
         </div>
       </div>
-      ` : ""}
+      `;
+      })() : ""}
     </div>
     ` : ""}
   `;
@@ -3507,7 +3542,9 @@ function renderDashboard() {
       renderDashboard();
     });
   }
-
+  if (typeof iesRefreshLiveClockDom === "function") {
+    iesRefreshLiveClockDom();
+  }
 }
 
 
@@ -3608,6 +3645,10 @@ function renderTeacherWorkspace() {
         ${customWelcomeSub}
       </div>
       <div class="banner-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="openSchoolCalendarModal()" title="Open Linked School Calendar &amp; Time Zone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span data-ies-live-clock style="font-variant-numeric: tabular-nums;">Calendar &amp; Time</span>
+        </button>
         ${isClassTeacher ? `
           <button class="btn btn-primary btn-sm" onclick="activeClass='${esc(assignedClass)}'; activeSection='all'; activeDate=today(); navigateTo('att')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
@@ -4300,6 +4341,10 @@ function renderStudentLearning() {
         ${customWelcomeSub}
       </div>
       <div class="banner-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="openSchoolCalendarModal()" title="Open Linked School Calendar &amp; Time Zone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span data-ies-live-clock style="font-variant-numeric: tabular-nums;">Calendar &amp; Time</span>
+        </button>
         <button class="btn btn-white btn-sm" onclick="openStudentAdmitCard(${s.id})">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
           Exam Admit Card
@@ -4563,3 +4608,384 @@ function exportTrafficReport() {
   URL.revokeObjectURL(url);
   showToast(`Downloaded ${period} analytics summary CSV.`, "success");
 }
+
+// ==========================================================================
+// LINKED ACADEMIC CALENDAR & SERVER-CALIBRATED TIME ZONE MODAL
+// ==========================================================================
+let _iesCalModalMonthYm = null;
+let _iesCalModalSelectedDate = null;
+
+function openSchoolCalendarModal(focusDateIso = null) {
+  const nowInfo = typeof iesGetSchoolNow === "function"
+    ? iesGetSchoolNow()
+    : { dateStr: today(), time12Full: "", tzShort: "IST", timezone: "Asia/Kolkata", offsetLabel: "UTC+05:30", longDate: today() };
+
+  const targetDate = (focusDateIso && /^\d{4}-\d{2}-\d{2}$/.test(String(focusDateIso)))
+    ? String(focusDateIso)
+    : (_iesCalModalSelectedDate || nowInfo.dateStr);
+  _iesCalModalSelectedDate = targetDate;
+
+  if (focusDateIso && /^\d{4}-\d{2}-\d{2}$/.test(String(focusDateIso))) {
+    _iesCalModalMonthYm = String(focusDateIso).slice(0, 7);
+  } else if (!_iesCalModalMonthYm || !/^\d{4}-\d{2}$/.test(_iesCalModalMonthYm)) {
+    _iesCalModalMonthYm = targetDate.slice(0, 7);
+  }
+
+  _renderSchoolCalendarModalContent();
+}
+
+function _iesCalStepMonth(deltaMonths) {
+  const baseYm = (_iesCalModalMonthYm && /^\d{4}-\d{2}$/.test(_iesCalModalMonthYm)) ? _iesCalModalMonthYm : today().slice(0, 7);
+  const [yy, mm] = baseYm.split("-").map(n => parseInt(n, 10));
+  const dt = new Date(Date.UTC(yy, mm - 1 + deltaMonths, 15, 12, 0, 0));
+  _iesCalModalMonthYm = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+  _renderSchoolCalendarModalContent();
+}
+
+function _iesCalJumpToToday() {
+  const t = today();
+  _iesCalModalMonthYm = t.slice(0, 7);
+  _iesCalModalSelectedDate = t;
+  _renderSchoolCalendarModalContent();
+}
+
+function _iesCalSelectDate(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return;
+  _iesCalModalSelectedDate = dateStr;
+  _iesCalModalMonthYm = dateStr.slice(0, 7);
+  _renderSchoolCalendarModalContent();
+}
+
+async function _iesCalResyncServerClock() {
+  if (typeof iesSyncServerTime === "function") {
+    await iesSyncServerTime();
+  }
+  if (typeof iesRefreshLiveClockDom === "function") {
+    iesRefreshLiveClockDom();
+  }
+  _renderSchoolCalendarModalContent();
+  showToast("Server clock & school timezone synchronized.", "success");
+}
+
+function _iesCalChangeTimeZone(newTz) {
+  const role = typeof currentRole === "string" ? currentRole : "";
+  if (!["SuperAdmin", "Admin", "Principal"].includes(role)) {
+    showToast("Only Super Admin, Admin, or Principal can change the institutional time zone.", "warning");
+    return;
+  }
+  if (!S || !S.cfg) return;
+  if (typeof iesIsValidTimeZone === "function" && !iesIsValidTimeZone(newTz)) {
+    showToast("Invalid time zone selected.", "error");
+    return;
+  }
+  S.cfg.timezone = newTz;
+  if (typeof window !== "undefined") window.IES_SERVER_TIMEZONE = newTz;
+  if (typeof saveState === "function") saveState({ immediate: true });
+  if (typeof pushStateToServerNow === "function") pushStateToServerNow().catch(() => {});
+  if (typeof iesSyncServerTime === "function") iesSyncServerTime(newTz).catch(() => {});
+  if (typeof iesRefreshLiveClockDom === "function") iesRefreshLiveClockDom();
+  if (typeof logAction === "function") logAction(`Changed School Time Zone to ${newTz}`);
+  showToast(`School Time Zone updated to ${newTz}`, "success");
+  _renderSchoolCalendarModalContent();
+  if (typeof currentView === "string" && currentView === "dash" && typeof renderDashboard === "function") {
+    renderDashboard();
+  }
+}
+
+function _iesCalAddEvent(e) {
+  if (e && typeof e.preventDefault === "function") e.preventDefault();
+  const role = typeof currentRole === "string" ? currentRole : "";
+  if (!["SuperAdmin", "Admin", "Principal", "DataOperator"].includes(role)) {
+    showToast("Only authorized staff can add calendar events.", "warning");
+    return;
+  }
+  const dt = (document.getElementById("calAddDate")?.value || "").trim();
+  const title = (document.getElementById("calAddTitle")?.value || "").trim();
+  const category = (document.getElementById("calAddCat")?.value || "Event").trim();
+  const desc = (document.getElementById("calAddDesc")?.value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !title) {
+    showToast("Please enter a valid date and event title.", "warning");
+    return;
+  }
+  S.calendarEvents = Array.isArray(S.calendarEvents) ? S.calendarEvents : [];
+  S.calendarEvents.push({
+    id: "cal_" + Date.now(),
+    date: dt,
+    title,
+    category,
+    desc
+  });
+  _iesCalModalSelectedDate = dt;
+  _iesCalModalMonthYm = dt.slice(0, 7);
+  if (typeof saveState === "function") saveState({ immediate: true });
+  if (typeof pushStateToServerNow === "function") pushStateToServerNow().catch(() => {});
+  if (typeof logAction === "function") logAction(`Added calendar ${category}: ${title} (${dt})`);
+  showToast(`Added "${title}" on ${dt}.`, "success");
+  _renderSchoolCalendarModalContent();
+  if (typeof currentView === "string" && currentView === "dash" && typeof renderDashboard === "function") {
+    renderDashboard();
+  }
+}
+
+function _iesCalDeleteEvent(evId) {
+  const role = typeof currentRole === "string" ? currentRole : "";
+  if (!["SuperAdmin", "Admin", "Principal", "DataOperator"].includes(role)) {
+    showToast("Only authorized staff can remove calendar events.", "warning");
+    return;
+  }
+  if (!S || !Array.isArray(S.calendarEvents)) return;
+  const idx = S.calendarEvents.findIndex(x => String(x.id) === String(evId));
+  if (idx < 0) return;
+  const removed = S.calendarEvents.splice(idx, 1)[0];
+  if (typeof saveState === "function") saveState({ immediate: true });
+  if (typeof pushStateToServerNow === "function") pushStateToServerNow().catch(() => {});
+  if (typeof logAction === "function") logAction(`Removed calendar event: ${removed?.title || evId}`);
+  showToast("Calendar event removed.", "info");
+  _renderSchoolCalendarModalContent();
+  if (typeof currentView === "string" && currentView === "dash" && typeof renderDashboard === "function") {
+    renderDashboard();
+  }
+}
+
+function _iesCalOpenAttendanceForDate(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return;
+  if (typeof activeDate !== "undefined") window.activeDate = dateStr;
+  closeModal();
+  if (typeof navigateTo === "function") navigateTo("att");
+}
+
+function _renderSchoolCalendarModalContent() {
+  const nowInfo = typeof iesGetSchoolNow === "function"
+    ? iesGetSchoolNow()
+    : { dateStr: today(), time12Full: "10:00:00 AM", tzShort: "IST", timezone: "Asia/Kolkata", offsetLabel: "UTC+05:30", longDate: today() };
+  const syncInfo = typeof iesGetClockSyncInfo === "function"
+    ? iesGetClockSyncInfo()
+    : { offsetMs: 0, timezone: nowInfo.timezone, deviceTimezone: "Local" };
+
+  const ym = (_iesCalModalMonthYm && /^\d{4}-\d{2}$/.test(_iesCalModalMonthYm)) ? _iesCalModalMonthYm : nowInfo.dateStr.slice(0, 7);
+  const selectedDate = (_iesCalModalSelectedDate && /^\d{4}-\d{2}-\d{2}$/.test(_iesCalModalSelectedDate)) ? _iesCalModalSelectedDate : nowInfo.dateStr;
+  const [viewYear, viewMonth] = ym.split("-").map(n => parseInt(n, 10));
+
+  const firstWeekday = new Date(Date.UTC(viewYear, viewMonth - 1, 1, 12, 0, 0)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0, 12, 0, 0)).getUTCDate();
+  const prevMonthDays = new Date(Date.UTC(viewYear, viewMonth - 1, 0, 12, 0, 0)).getUTCDate();
+  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const viewMonthLabel = `${monthNames[viewMonth - 1] || ""} ${viewYear}`;
+
+  const allEvents = typeof iesGetLinkedCalendarEvents === "function"
+    ? iesGetLinkedCalendarEvents({ includeFeeDues: true })
+    : [];
+  const eventsByDate = {};
+  allEvents.forEach(ev => {
+    eventsByDate[ev.date] = eventsByDate[ev.date] || [];
+    eventsByDate[ev.date].push(ev);
+  });
+
+  const catDotColor = {
+    Holiday: "var(--danger)",
+    Exam: "var(--stat-blue)",
+    "Fee Due": "var(--warning)",
+    Academic: "var(--stat-purple)",
+    Event: "var(--success)",
+    Notice: "var(--info)"
+  };
+
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    let cellYear = viewYear;
+    let cellMonth = viewMonth;
+    let cellDay = i - firstWeekday + 1;
+    let isOutside = false;
+
+    if (cellDay <= 0) {
+      isOutside = true;
+      cellMonth = viewMonth === 1 ? 12 : viewMonth - 1;
+      cellYear = viewMonth === 1 ? viewYear - 1 : viewYear;
+      cellDay = prevMonthDays + cellDay;
+    } else if (cellDay > daysInMonth) {
+      isOutside = true;
+      cellDay = cellDay - daysInMonth;
+      cellMonth = viewMonth === 12 ? 1 : viewMonth + 1;
+      cellYear = viewMonth === 12 ? viewYear + 1 : viewYear;
+    }
+
+    const iso = `${cellYear}-${String(cellMonth).padStart(2, "0")}-${String(cellDay).padStart(2, "0")}`;
+    const dow = i % 7;
+    const dayEvents = eventsByDate[iso] || [];
+    const classes = ["ies-cal-day-cell"];
+    if (isOutside) classes.push("is-outside");
+    if (iso === nowInfo.dateStr) classes.push("is-today");
+    if (iso === selectedDate) classes.push("is-selected");
+    if (dow === 0) classes.push("is-sunday");
+
+    cells.push(`
+      <button type="button" class="${classes.join(" ")}" onclick="_iesCalSelectDate('${iso}')" title="${esc(iso)}${dayEvents.length ? ` · ${dayEvents.map(x => x.title).join(", ")}` : ""}">
+        <span class="ies-cal-day-num" style="font-size: 0.78rem; font-weight: ${iso === nowInfo.dateStr || iso === selectedDate ? '800' : '600'};">${cellDay}</span>
+        <div style="display:flex; gap:3px; flex-wrap:wrap; width:100%; align-items:center;">
+          ${dayEvents.slice(0, 3).map(ev => `<span style="width:6px; height:6px; border-radius:50%; background:${catDotColor[ev.category] || 'var(--primary)'}; display:inline-block;"></span>`).join("")}
+          ${dayEvents.length > 3 ? `<span style="font-size:9px; color:var(--text-muted);">+${dayEvents.length - 3}</span>` : ""}
+        </div>
+      </button>
+    `);
+  }
+
+  const role = typeof currentRole === "string" ? currentRole : "";
+  const canEditTz = ["SuperAdmin", "Admin", "Principal"].includes(role);
+  const canEditEvents = ["SuperAdmin", "Admin", "Principal", "DataOperator"].includes(role);
+  const canJumpAtt = ["SuperAdmin", "Admin", "Principal", "DataOperator", "Teacher"].includes(role);
+
+  const curTz = nowInfo.timezone;
+  const tzList = typeof IES_TIMEZONES !== "undefined" && Array.isArray(IES_TIMEZONES)
+    ? [...IES_TIMEZONES]
+    : [{ id: "Asia/Kolkata", label: "India Standard Time (IST, UTC+05:30)" }];
+  if (curTz && !tzList.some(z => z.id === curTz)) tzList.unshift({ id: curTz, label: curTz });
+
+  const offsetSec = Math.round((syncInfo.offsetMs || 0) / 1000);
+  const offsetText = Math.abs(offsetSec) <= 2
+    ? "In sync with server"
+    : `Device clock ${offsetSec > 0 ? "behind" : "ahead"} by ${Math.abs(offsetSec)}s (auto-corrected)`;
+
+  const selectedDayEvents = eventsByDate[selectedDate] || [];
+  const selectedFormatted = typeof iesFormatSchoolDate === "function"
+    ? iesFormatSchoolDate(selectedDate, { weekday: "long", year: "numeric", month: "long", day: "numeric" })
+    : selectedDate;
+
+  const devNow = new Date();
+  const devTimeStr = `${devNow.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true })} (${syncInfo.deviceTimezone})`;
+
+  showModal(`
+    <div class="modal-content" style="max-width: 960px;">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">School Calendar &amp; Server Time Zone Sync</div>
+          <small style="color: var(--text-muted);">Calibrated institutional timing shared across Attendance, Fee Late Fines, Exams, Notices &amp; Audit Logs</small>
+        </div>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 20px;">
+        <!-- Live Time & Time Zone Sync Bar -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--bg-subtle-panel); border: 1px solid var(--border-subtle); margin-bottom: 16px;">
+          <div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Calibrated School Clock</div>
+            <div id="calModalLiveSchoolTime" style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums;">${esc(nowInfo.time12Full)} ${esc(nowInfo.tzShort)}</div>
+            <div id="calModalLiveSchoolDate" style="font-size: 0.76rem; color: var(--text-secondary);">${esc(nowInfo.longDate)} (${esc(nowInfo.dateStr)})</div>
+          </div>
+          <div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Your Device Clock</div>
+            <div id="calModalLiveDeviceTime" style="font-size: 0.9rem; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums;">${esc(devTimeStr)}</div>
+            <div style="font-size: 0.75rem; color: var(--success); font-weight: 600;">${esc(offsetText)}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">School Time Zone</div>
+            ${canEditTz ? `
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select class="form-select" style="font-size: 0.78rem; padding: 4px 8px;" onchange="_iesCalChangeTimeZone(this.value)">
+                  ${tzList.map(z => `<option value="${esc(z.id)}" ${z.id === curTz ? "selected" : ""}>${esc(z.label)}</option>`).join("")}
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="_iesCalResyncServerClock()" title="Re-sync clock with server now">Sync</button>
+              </div>
+            ` : `
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span class="badge badge-primary">${esc(curTz)} (${esc(nowInfo.offsetLabel)})</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="_iesCalResyncServerClock()">Sync Clock</button>
+              </div>
+            `}
+          </div>
+        </div>
+
+        <div class="ies-cal-modal-grid">
+          <!-- Month Grid -->
+          <div style="border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px; background: var(--bg-card);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+              <div style="font-weight: 800; font-size: 0.98rem; color: var(--text-main);">${esc(viewMonthLabel)}</div>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="_iesCalStepMonth(-1)">&larr; Prev</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="_iesCalJumpToToday()">Today</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="_iesCalStepMonth(1)">Next &rarr;</button>
+              </div>
+            </div>
+            <div class="ies-cal-weekdays">
+              <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div class="ies-cal-days">
+              ${cells.join("")}
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; font-size:0.72rem; color:var(--text-muted);">
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--danger);margin-right:4px;"></span>Holiday</span>
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--stat-blue);margin-right:4px;"></span>Exam</span>
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warning);margin-right:4px;"></span>Fee Due (10th)</span>
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--stat-purple);margin-right:4px;"></span>Academic / Event</span>
+            </div>
+          </div>
+
+          <!-- Selected Date Details & Admin Event Form -->
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 14px; background: var(--bg-card);">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+                <div>
+                  <div style="font-size: 0.92rem; font-weight: 800; color: var(--text-main);">${esc(selectedFormatted)}</div>
+                  <div style="font-size: 0.74rem; color: var(--text-muted);">
+                    ${selectedDate === nowInfo.dateStr ? "Today (School Clock)" : (selectedDate > nowInfo.dateStr ? "Upcoming Date" : "Past Date")} &middot; ${esc(nowInfo.tzShort)}
+                  </div>
+                </div>
+                ${canJumpAtt ? `
+                  <button type="button" class="btn btn-outline btn-sm" onclick="_iesCalOpenAttendanceForDate('${esc(selectedDate)}')">Attendance</button>
+                ` : ""}
+              </div>
+
+              ${selectedDayEvents.length === 0 ? `
+                <div style="padding: 10px; border-radius: 8px; background: var(--bg-subtle-panel); font-size: 0.8rem; color: var(--text-muted);">
+                  No holidays, exams, or fee cutoffs recorded on this date.
+                </div>
+              ` : selectedDayEvents.map(ev => `
+                <div style="padding: 8px 10px; border-radius: 8px; background: var(--bg-subtle-panel); border-left: 3px solid ${catDotColor[ev.category] || 'var(--primary)'}; margin-bottom: 8px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <strong style="font-size: 0.84rem; color: var(--text-main);">${esc(ev.title)}</strong>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <span class="badge badge-secondary" style="font-size: 10px;">${esc(ev.category)}</span>
+                      ${canEditEvents && ev.source === "calendar" ? `
+                        <button type="button" class="btn btn-danger btn-sm" style="padding: 1px 6px; font-size: 10px;" onclick="_iesCalDeleteEvent('${esc(ev.id)}')" title="Remove event">&times;</button>
+                      ` : ""}
+                    </div>
+                  </div>
+                  ${ev.desc ? `<div style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 3px;">${esc(ev.desc)}</div>` : ""}
+                </div>
+              `).join("")}
+            </div>
+
+            ${canEditEvents ? `
+              <form onsubmit="_iesCalAddEvent(event)" style="border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 14px; background: var(--bg-card);">
+                <div style="font-size: 0.84rem; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">Add School Calendar Event / Holiday</div>
+                <div class="form-grid-2" style="margin-bottom: 8px;">
+                  <div>
+                    <label class="form-label" style="font-size: 0.74rem;">Date</label>
+                    <input type="date" id="calAddDate" class="form-control" value="${esc(selectedDate)}" required>
+                  </div>
+                  <div>
+                    <label class="form-label" style="font-size: 0.74rem;">Category</label>
+                    <select id="calAddCat" class="form-select">
+                      <option value="Holiday">Holiday</option>
+                      <option value="Exam">Exam</option>
+                      <option value="Academic">Academic</option>
+                      <option value="Event">Event</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-bottom: 8px;">
+                  <label class="form-label" style="font-size: 0.74rem;">Event Title *</label>
+                  <input type="text" id="calAddTitle" class="form-control" placeholder="e.g. Summer Vacation Starts" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label class="form-label" style="font-size: 0.74rem;">Details (Optional)</label>
+                  <input type="text" id="calAddDesc" class="form-control" placeholder="Short note for staff, parents & students">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="width: 100%;">Save to School Calendar</button>
+              </form>
+            ` : ""}
+          </div>
+        </div>
+      </div>
+    </div>
+  `);
+}
+

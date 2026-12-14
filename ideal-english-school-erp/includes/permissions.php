@@ -30,7 +30,7 @@ function iesGetRolePermissions(): array
         'Accounts' => [
             'name'         => 'Accounts Staff (Cashier)',
             'defaultView'  => 'fee',
-            'allowedViews' => ['fee', 'dash', 'stu', 'exp', 'prc', 'not', 'rep'],
+            'allowedViews' => ['fee', 'adm', 'stu', 'dash', 'exp', 'prc', 'not', 'rep'],
         ],
         'Teacher' => [
             'name'         => 'Class Teacher (Faculty)',

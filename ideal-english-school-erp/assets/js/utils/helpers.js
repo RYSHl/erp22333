@@ -150,7 +150,7 @@ function _iesTierMap(e, p, m, h) {
 }
 
 const DEFAULT_ADMISSION_FEE_ITEMS = [
-  { id: "tuition",     name: "Tuition Fee (Monthly)",     frequency: "Monthly",       locked: true, amounts: _iesTierMap(350, 450, 550, 700) },
+  { id: "tuition",     name: "Tuition Fee (April)",       frequency: "Monthly",       locked: true, amounts: _iesTierMap(350, 450, 550, 700) },
   { id: "admission",   name: "Admission Fee",             frequency: "Annual / Once", locked: true, amounts: _iesTierMap(2000, 2200, 2500, 2800) },
   { id: "development", name: "Development Fee",           frequency: "Annual / Once", amounts: _iesTierMap(700, 800, 900, 1000) },
   { id: "readmission", name: "Re-admission Fee",          frequency: "Annual / Once", amounts: _iesTierMap(500, 600, 700, 800) },
@@ -165,7 +165,7 @@ const DEFAULT_ADMISSION_FEE_ITEMS = [
 ];
 
 const DEFAULT_RENEWAL_FEE_ITEMS = [
-  { id: "tuition",       name: "Tuition Fee (Monthly)",  frequency: "Monthly",       locked: true, amounts: { "Nursery": 250, "LKG": 250, "UKG": 250, "1": 270, "2": 270, "3": 270, "4": 370, "5": 400, "6": 400, "7": 400, "8": 450, "9": 650, "10": 650 } },
+  { id: "tuition",       name: "Tuition Fee (April)",    frequency: "Monthly",       locked: true, amounts: { "Nursery": 250, "LKG": 250, "UKG": 250, "1": 270, "2": 270, "3": 270, "4": 370, "5": 400, "6": 400, "7": 400, "8": 450, "9": 650, "10": 650 } },
   { id: "admission",     name: "Admission Fee",          frequency: "Annual / Once", locked: true, amounts: _iesTierMap(0, 0, 0, 0) },
   { id: "development",   name: "Development Fees",       frequency: "Annual / Once", amounts: { "Nursery": 790, "LKG": 790, "UKG": 790, "1": 790, "2": 790, "3": 790, "4": 790, "5": 790, "6": 790, "7": 810, "8": 810, "9": 810, "10": 810 } },
   { id: "establishment", name: "Establishment Fees",     frequency: "Annual / Once", amounts: _iesTierMap(740, 740, 740, 740) },
@@ -220,6 +220,10 @@ function ensureFeeSchedules() {
       changed = true;
     } else {
       S.cfg.feeSchedules[type].forEach(item => {
+        if (item.id === "tuition" && /^Tuition Fee \((?:Monthly|Jan\/Feb monthly)\)$/i.test(String(item.name || "").trim())) {
+          item.name = "Tuition Fee (April)";
+          changed = true;
+        }
         if (!item.amounts || typeof item.amounts !== "object") {
           item.amounts = {};
           changed = true;
@@ -338,7 +342,7 @@ function getAcademicSessionStartYear(asOfDateStr = null) {
   if (m) return parseInt(m[1], 10);
   const dt = (asOfDateStr && /^\d{4}-\d{2}-\d{2}$/.test(asOfDateStr))
     ? asOfDateStr
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const [y, mo] = dt.split("-").map(n => parseInt(n, 10));
   return mo >= 4 ? y : y - 1;
 }
@@ -393,7 +397,7 @@ function calculateLateFineForMonth(feeYm, asOfDateStr = null) {
   const uMonth = parseInt(ymMatch[2], 10);
   const asOf = (asOfDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDateStr).trim()))
     ? String(asOfDateStr).trim()
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const [cYear, cMonth, cDay] = asOf.split("-").map(n => parseInt(n, 10));
 
   const nextM = uMonth === 12 ? 1 : uMonth + 1;
@@ -451,7 +455,7 @@ function getStudentUnpaidMonths(s, asOfDateStr = null) {
     const unitFee = (typeof getMonthlyFee === "function" ? getMonthlyFee(s.cls) : 450) || 450;
     const asOf = (asOfDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDateStr).trim()))
       ? String(asOfDateStr).trim()
-      : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+      : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
     const currentYm = asOf.slice(0, 7);
     const out = [];
     sessionMonths.forEach(m => {
@@ -475,7 +479,7 @@ function getStudentUnpaidMonths(s, asOfDateStr = null) {
   const sessionMonths = getAcademicSessionMonths();
   const asOf = (asOfDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDateStr).trim()))
     ? String(asOfDateStr).trim()
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const currentYm = asOf.slice(0, 7);
   let refIdx = sessionMonths.findIndex(m => m.ym === currentYm);
   if (refIdx < 0) {
@@ -523,7 +527,7 @@ function ensureStudentFeeYearLedger(s, asOfDateStr = null) {
   const annualFee = _iesGetStudentAnnualFeeAmount(s);
   const asOf = (asOfDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDateStr).trim()))
     ? String(asOfDateStr).trim()
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const currentYm = asOf.slice(0, 7);
 
   if (s.feeLedger && typeof s.feeLedger === "object" && s.feeLedger.session === sessKey && s.feeLedger.months) {
@@ -603,7 +607,7 @@ function buildStudentFeeYearStatement(s, asOfDateStr = null) {
   const sessionMonths = getAcademicSessionMonths(startYear);
   const asOf = (asOfDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDateStr).trim()))
     ? String(asOfDateStr).trim()
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const currentYm = asOf.slice(0, 7);
 
   if (!s || typeof s !== "object") {
@@ -838,7 +842,7 @@ function settleStudentUnpaidMonthsAfterPayment(s, principalPaid, settleDateStr =
   const paidAmt = Math.max(0, Number(principalPaid) || 0);
   const dt = (settleDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(settleDateStr).trim()))
     ? String(settleDateStr).trim()
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const stmt = buildStudentFeeYearStatement(s, dt);
   const ledger = s.feeLedger;
   if (!ledger || paidAmt <= 0) {
@@ -876,7 +880,7 @@ function applyHeadwiseFeePayment(s, opts) {
   const o = opts || {};
   const txnDate = (o.txnDate && /^\d{4}-\d{2}-\d{2}$/.test(String(o.txnDate).trim()))
     ? String(o.txnDate).trim()
-    : (typeof today === "function" ? today() : new Date().toISOString().slice(0, 10));
+    : (typeof today === "function" ? today() : iesGetSchoolIsoDate());
   const stmt = buildStudentFeeYearStatement(s, txnDate);
   const ledger = s.feeLedger;
   const selectedItems = Array.isArray(o.selectedRows) ? o.selectedRows : [];
@@ -1050,6 +1054,15 @@ function reverseHeadwiseFeePayment(receiptNo, reason) {
 }
 
 function canCurrentUserEditFeeDiscount(roleOverride = null) {
+  const role = roleOverride || (typeof currentRole === "string" ? currentRole : "");
+  if (role === "SuperAdmin" || role === "Admin") return true;
+  if (!roleOverride && typeof sa_hasPermission === "function") {
+    return sa_hasPermission("fee", "approve");
+  }
+  return role === "Accounts";
+}
+
+function canCurrentUserDeleteFeeReceipt(roleOverride = null) {
   const role = roleOverride || (typeof currentRole === "string" ? currentRole : "");
   return ["SuperAdmin", "Admin"].includes(role);
 }
@@ -1442,7 +1455,7 @@ function isCurrentUserHigherPostForAttendance(roleOverride = null) {
   return ["SuperAdmin", "Admin", "Principal"].includes(role);
 }
 
-function getAttendanceEditPolicy(dateStr, clsName = null, nowDate = new Date(), roleOverride = null) {
+function getAttendanceEditPolicy(dateStr, clsName = null, nowDate = null, roleOverride = null) {
   const role = roleOverride || (typeof currentRole === "string" ? currentRole : "");
   const cutoffTime = getAttendanceCutoffTime();
   const cutoffLabel = typeof iesFormatCutoffTime12h === "function" ? iesFormatCutoffTime12h(cutoffTime) : cutoffTime;

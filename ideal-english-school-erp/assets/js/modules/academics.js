@@ -2685,7 +2685,7 @@ function openCreateAssignmentModal() {
       start, due, desc, attachment,
       totalMarks: marks,
       published: true,
-      publishedAt: new Date().toLocaleString("en-IN"),
+      publishedAt: typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN"),
       submissions: []
     };
     S.hw.unshift(newHw);
@@ -2819,7 +2819,7 @@ function saveGradeAndFeedback(hwId, studentId) {
   sub.marks = isNaN(marksVal) ? 0 : marksVal;
   sub.feedback = feedbackVal;
   sub.reviewedBy = hw.by;
-  sub.reviewedAt = new Date().toLocaleString("en-IN");
+  sub.reviewedAt = typeof iesFormatSchoolDateTime === "function" ? iesFormatSchoolDateTime() : new Date().toLocaleString("en-IN");
 
   saveState();
   logAction(`Graded homework for student #${studentId}: ${sub.marks}/${hw.totalMarks || 20}`);
@@ -2870,7 +2870,8 @@ function openStudentSubmitModal(hwId, defaultStudentId) {
     const fileName = $("#subFileName").value.trim();
     const note = $("#subNote").value.trim();
 
-    const curTime = today() + " " + new Date().toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit', hour12: false });
+    const nowInfo = typeof iesGetSchoolNow === "function" ? iesGetSchoolNow() : null;
+    const curTime = nowInfo ? `${nowInfo.dateStr} ${nowInfo.timeStr}` : (today() + " " + new Date().toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit', hour12: false }));
 
     // Automated Check Submission Time (Flowchart box: "Check Submission Time")
     const isLate = hw.due && curTime > hw.due;

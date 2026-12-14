@@ -68,7 +68,7 @@ function iesReserveOrGetDocument(docType, student, opts = {}) {
   reg.counters[type] = (Number(reg.counters[type]) || 0) + 1;
   const seqStr = String(reg.counters[type]).padStart(4, "0");
   const docNo = `IES/${type}/${sessionText}/${seqStr}`;
-  const issueDate = typeof today === "function" ? today() : new Date().toISOString().slice(0, 10);
+  const issueDate = typeof today === "function" ? today() : iesGetSchoolIsoDate();
   const sessUser = typeof getActiveSessionUser === "function" ? getActiveSessionUser() : null;
   const issuedBy = (sessUser && (sessUser.name || sessUser.username)) || (typeof currentRole === "string" ? currentRole : "Admin");
 
@@ -198,7 +198,7 @@ window.buildProgressReportHtml = function(student, pageIndex = 1, totalPages = 1
       grade: evRes.grade || "-",
       result: evRes.resultLabel || "PENDING",
       student_photo: studentAvatarHtml(student, 90, 105),
-      issue_date: typeof iesFormatDateDMY === "function" ? iesFormatDateDMY(today()) : new Date().toLocaleDateString("en-IN")
+      issue_date: typeof iesFormatDateDMY === "function" ? iesFormatDateDMY(today()) : iesFormatSchoolDate(today())
     };
     const rendered = sa_interpolateTemplate(activeTpl, data);
     if (rendered) return rendered;

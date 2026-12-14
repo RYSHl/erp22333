@@ -203,18 +203,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding: 0 1.25rem;
   box-shadow: var(--topbar-shadow);
+  overflow: hidden;
 }
 
 .nav-left {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 1 1 auto;
+  gap: 10px;
+  flex: 0 0 auto;
   min-width: 0;
-  overflow: hidden;
 }
 
 .menu-toggle-btn {
@@ -237,72 +237,14 @@
   color: var(--text-main);
 }
 
-.nav-search {
-  position: relative;
-  flex: 1 1 180px;
-  width: 100%;
-  max-width: 260px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.nav-search input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius);
-  padding: 7px 46px 7px 34px;
-  color: var(--text-main);
-  font-size: 0.84rem;
-  outline: none;
-  transition: all 0.2s ease;
-}
-
-.nav-search input::placeholder {
-  color: var(--text-muted);
-}
-
-.nav-search input:focus {
-  background: var(--bg-input-focus);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-}
-
-.nav-search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-}
-
-.nav-search-shortcut {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--bg-pill);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 4px;
-  pointer-events: none;
-  font-family: monospace;
-}
-
 .nav-right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   white-space: nowrap;
 }
 
@@ -345,6 +287,87 @@
   white-space: nowrap;
 }
 
+.session-clock-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.session-clock-btn:hover {
+  background: var(--bg-pill-hover);
+  border-color: var(--primary);
+  color: var(--text-main);
+}
+
+.session-clock-live {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+/* Interactive School Calendar & Time Zone Modal Grid */
+.ies-cal-modal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ies-cal-weekdays,
+.ies-cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ies-cal-weekdays > div {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  padding: 4px 0;
+}
+
+.ies-cal-day-cell {
+  min-height: 54px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ies-cal-day-cell:hover {
+  border-color: var(--primary);
+  background: var(--bg-hover-subtle);
+}
+
+.ies-cal-day-cell.is-outside {
+  opacity: 0.42;
+}
+
+.ies-cal-day-cell.is-today {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.ies-cal-day-cell.is-selected {
+  background: rgba(88, 86, 214, 0.14);
+  border-color: var(--primary);
+}
+
+.ies-cal-day-cell.is-sunday .ies-cal-day-num {
+  color: var(--danger);
+}
+
 .role-switcher-wrap {
   position: relative;
   display: flex;
@@ -378,6 +401,10 @@
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
   white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .role-superadmin-btn {
@@ -389,6 +416,7 @@
   border-radius: 4px;
   height: 26px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .role-meta-group {
@@ -396,6 +424,9 @@
   align-items: center;
   gap: 5px;
   cursor: pointer;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .role-prefix-lbl {
@@ -404,14 +435,23 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.4px;
+  flex-shrink: 0;
 }
 
-.role-badge-pill {
+.role-badge-pill,
+#activeRoleDisplayBadge,
+.role-display-pill .badge {
   font-size: 11.5px;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 4px;
   letter-spacing: 0.2px;
+  max-width: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  vertical-align: middle;
 }
 
 .role-info-btn {
@@ -421,6 +461,7 @@
   align-items: center;
   border-radius: 4px;
   height: 26px;
+  flex-shrink: 0;
 }
 
 .user-profile-pill {
@@ -436,10 +477,13 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 #userDisplayName {
-  max-width: 120px;
+  max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

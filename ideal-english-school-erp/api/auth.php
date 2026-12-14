@@ -76,10 +76,14 @@ if ($action === 'change_password' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 if ($action === 'sync_account' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = getAuthUser();
-    if (!$user || !in_array($user['role'], ['SuperAdmin', 'Admin', 'Principal', 'DataOperator'], true)) {
+    if (!$user || !in_array($user['role'], ['SuperAdmin', 'Admin', 'Principal', 'DataOperator', 'Accounts'], true)) {
         iesJsonResponse(['success' => false, 'message' => 'Forbidden'], 403);
     }
     $input = iesReadJsonInput();
+    $targetRole = (string)($input['role'] ?? 'Student');
+    if ($targetRole !== 'Student' && !in_array($user['role'], ['SuperAdmin', 'Admin'], true)) {
+        iesJsonResponse(['success' => false, 'message' => 'Only Admin or SuperAdmin can provision non-student accounts.'], 403);
+    }
     $pdo = function_exists('getDbConnection') ? getDbConnection() : null;
     if (!$pdo instanceof PDO) {
         iesJsonResponse(['success' => true, 'mode' => 'client-storage']);

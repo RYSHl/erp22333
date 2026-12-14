@@ -243,7 +243,7 @@ async function performLogin(selectedRole, username, password) {
         studentId: matchedUser.studentId || null,
         staffId: matchedUser.staffId || null,
         mustChangePassword: Boolean(matchedUser.mustChangePassword),
-        timestamp: new Date().toISOString()
+        timestamp: (typeof iesGetCalibratedNow === "function" ? iesGetCalibratedNow() : new Date()).toISOString()
       };
     } else if (localMatchValid && serverRejected && matchedUser.id >= 1000) {
       // Newly created client-side student/staff whose record may not have synced to backend yet
@@ -256,7 +256,7 @@ async function performLogin(selectedRole, username, password) {
         studentId: matchedUser.studentId || null,
         staffId: matchedUser.staffId || null,
         mustChangePassword: Boolean(matchedUser.mustChangePassword),
-        timestamp: new Date().toISOString()
+        timestamp: (typeof iesGetCalibratedNow === "function" ? iesGetCalibratedNow() : new Date()).toISOString()
       };
     } else {
       resetBtn();
@@ -346,6 +346,12 @@ async function performLogin(selectedRole, username, password) {
   navigateTo(targetLandingView);
   window.scrollTo(0, 0);
 
+  if (typeof iesSyncServerTime === "function") {
+    iesSyncServerTime().catch(() => {});
+  }
+  if (typeof iesStartLiveSchoolClock === "function") {
+    iesStartLiveSchoolClock();
+  }
   if (typeof _iesStartLiveSync === "function") {
     _iesStartLiveSync();
   }
@@ -663,6 +669,12 @@ function initApp() {
   }
   if (typeof initThemeSystem === 'function') {
     initThemeSystem();
+  }
+  if (typeof iesStartLiveSchoolClock === 'function') {
+    iesStartLiveSchoolClock();
+  }
+  if (typeof iesSyncServerTime === 'function') {
+    iesSyncServerTime().catch(() => {});
   }
   try {
     // Navigation item clicks

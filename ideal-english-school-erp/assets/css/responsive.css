@@ -71,7 +71,7 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
 
 .hw-collect-amounts-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: minmax(95px, 1fr) minmax(145px, 1.25fr) repeat(3, minmax(95px, 1fr));
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -127,6 +127,9 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
   .main-wrapper {
     margin-left: var(--sidebar-w);
   }
+  .nav-left {
+    display: none;
+  }
   .menu-toggle-btn {
     display: none;
   }
@@ -140,40 +143,31 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
 @media (min-width: 1200px) and (max-width: 1439px) {
   .top-navbar {
     padding: 0 1rem;
-    gap: 10px;
-  }
-  .nav-search {
-    flex: 1 1 140px;
-    max-width: 220px;
-  }
-  .nav-search input {
-    padding-right: 12px;
-  }
-  .nav-search-shortcut {
-    display: none;
+    gap: 8px;
   }
   .session-badge {
     padding: 4px 8px;
     font-size: 0.72rem;
   }
-  #themeBtnAuto {
+  #themeBtnAuto,
+  .role-prefix-lbl,
+  #navChangePwBtn span.theme-lbl {
     display: none;
   }
   .theme-btn {
-    padding: 4px 7px;
-  }
-  .theme-btn span.theme-lbl,
-  #navChangePwBtn span.theme-lbl,
-  .role-prefix-lbl {
-    display: none;
+    padding: 4px 8px;
   }
   .nav-pw-btn {
-    padding: 0 8px;
+    padding: 0;
     width: 32px;
     justify-content: center;
   }
   #userDisplayName {
-    max-width: 88px;
+    max-width: 105px;
+  }
+  #activeRoleDisplayBadge,
+  .role-display-pill .badge {
+    max-width: 155px;
   }
   .role-display-pill {
     padding: 3px 6px;
@@ -183,11 +177,18 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
 
 /* Mid-size Laptop / Narrow Desktop (1200px - 1279px) */
 @media (min-width: 1200px) and (max-width: 1279px) {
-  .session-badge {
+  .theme-btn span.theme-lbl {
+    display: none;
+  }
+  .theme-btn {
+    padding: 4px 7px;
+  }
+  .session-clock-sep,
+  .session-clock-live {
     display: none;
   }
   .hw-collect-amounts-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -231,7 +232,7 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
     display: inline-flex !important;
   }
   .hw-collect-amounts-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -243,24 +244,31 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
 
 /* Compact Laptop Drawer Mode (1024px - 1199px) */
 @media (min-width: 1024px) and (max-width: 1199px) {
-  .nav-search {
-    max-width: 230px;
-  }
-  .nav-search-shortcut {
-    display: none;
-  }
-  .nav-search input {
-    padding-right: 12px;
+  .top-navbar {
+    padding: 0 1rem;
+    gap: 8px;
   }
   .role-prefix-lbl,
-  #themeBtnAuto {
+  #themeBtnAuto,
+  #navChangePwBtn span.theme-lbl,
+  .session-clock-sep,
+  .session-clock-live {
     display: none;
+  }
+  .nav-pw-btn {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
   }
   .theme-btn {
     padding: 4px 8px;
   }
   #userDisplayName {
-    max-width: 96px;
+    max-width: 110px;
+  }
+  #activeRoleDisplayBadge,
+  .role-display-pill .badge {
+    max-width: 165px;
   }
 }
 
@@ -270,17 +278,7 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
 @media (max-width: 1023px) {
   .top-navbar {
     padding: 0 14px;
-    gap: 10px;
-  }
-  .nav-search {
-    flex: 1 1 130px;
-    max-width: 220px;
-  }
-  .nav-search-shortcut {
-    display: none;
-  }
-  .nav-search input {
-    padding-right: 10px;
+    gap: 8px;
   }
   .session-badge,
   #themeBtnAuto,
@@ -300,7 +298,11 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
     justify-content: center;
   }
   #userDisplayName {
-    max-width: 90px;
+    max-width: 96px;
+  }
+  #activeRoleDisplayBadge,
+  .role-display-pill .badge {
+    max-width: 145px;
   }
   .role-display-pill {
     padding: 3px 6px;
@@ -350,7 +352,8 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
   .stu-iep-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-  .portal-main-grid {
+  .portal-main-grid,
+  .ies-cal-modal-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
@@ -366,15 +369,7 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
   }
 }
 
-/* Hide search on narrow tablet/large phone before it crowds nav-right */
-@media (max-width: 860px) {
-  .nav-search {
-    display: none;
-  }
-  .nav-left {
-    flex: 0 0 auto;
-  }
-}
+
 
 /* ==========================================================================
    MOBILE DEVICES (<= 768px) — ALL ROLES
@@ -451,7 +446,6 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
     gap: 6px;
     flex: 0 0 auto;
   }
-  .nav-search,
   .session-badge,
   #themeBtnAuto,
   .role-prefix-lbl,
@@ -464,6 +458,7 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
   .nav-right {
     gap: 5px;
     flex: 1 1 auto;
+    min-width: 0;
     justify-content: flex-end;
   }
   .menu-toggle-btn {
@@ -489,9 +484,12 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
     font-size: 10px;
     height: 24px;
   }
-  .role-badge-pill {
+  .role-badge-pill,
+  #activeRoleDisplayBadge,
+  .role-display-pill .badge {
     font-size: 10.5px;
     padding: 2px 6px;
+    max-width: 130px;
   }
   .role-info-btn {
     padding: 2px 4px;
@@ -691,9 +689,18 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
 }
 
 /* ==========================================================================
-   EXTRA-SMALL PHONES (<= 460px down to 320px)
+   SMALL & EXTRA-SMALL PHONES (<= 560px down to 320px)
    ========================================================================== */
-@media (max-width: 460px) {
+@media (max-width: 560px) {
+  .user-profile-pill {
+    display: none !important;
+  }
+  .role-info-btn {
+    display: none !important;
+  }
+}
+
+@media (max-width: 480px) {
   .top-navbar {
     padding: 0 8px;
     gap: 4px;
@@ -701,18 +708,45 @@ body, .sidebar, .top-navbar, .card, .modal-content, .modal-card, .argon-table th
   .nav-right {
     gap: 4px;
   }
-  .user-profile-pill {
-    display: none !important;
+  .menu-toggle-btn,
+  .nav-icon-btn,
+  .nav-pw-btn,
+  .nav-logout-btn {
+    width: 30px;
+    height: 30px;
   }
-  .role-info-btn {
-    display: none !important;
+  .theme-btn {
+    padding: 4px 5px;
+  }
+  .role-display-pill {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+  .role-superadmin-btn {
+    padding: 2px 5px;
+    height: 22px;
   }
   .role-superadmin-btn span {
     font-size: 9.5px;
   }
+  .role-badge-pill,
+  #activeRoleDisplayBadge,
+  .role-display-pill .badge {
+    font-size: 10px;
+    padding: 2px 5px;
+    max-width: 90px;
+  }
   .hw-collect-amounts-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+}
+
+@media (max-width: 375px) {
+  .role-badge-pill,
+  #activeRoleDisplayBadge,
+  .role-display-pill .badge {
+    max-width: 58px;
   }
 }
 
